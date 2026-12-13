@@ -226,7 +226,7 @@ export function SchedulePage() {
         </section>
       )}
 
-      <div style={{ overflowX: "auto" }}>
+      <div className="grid-scroll">
         <table className="grid" aria-label="Schedule grid">
           <thead>
             <tr>

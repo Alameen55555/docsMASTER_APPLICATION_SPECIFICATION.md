@@ -8,7 +8,7 @@ body { margin: 0; }
 .nav ul { list-style: none; margin: 0; padding: 0; }
 .nav a { display: block; padding: .6rem 1rem; color: #0b3a6e; text-decoration: none; }
 .nav a.active { background: #dbe7f6; font-weight: 700; border-left: 4px solid #0b3a6e; }
-main { flex: 1; padding: 1rem 1.5rem; max-width: 70rem; }
+main { flex: 1; min-width: 0; padding: 1rem 1.5rem; max-width: 70rem; }
 :focus-visible { outline: 3px solid #ffb000; outline-offset: 2px; }
 .selector { display: grid; gap: .4rem; padding: .75rem; border: 1px solid #c8d0da; margin-bottom: 1rem; }
 .chip { margin-right: .3rem; }
@@ -32,10 +32,18 @@ main { flex: 1; padding: 1rem 1.5rem; max-width: 70rem; }
 
 .toolbar { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: .75rem 0; }
 .health ul { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; list-style: none; padding: 0; }
-table.grid { border-collapse: collapse; font-size: .85rem; }
-table.grid th, table.grid td { border: 1px solid #ccc; padding: .2rem .35rem; text-align: left; white-space: nowrap; }
-table.grid input, table.grid select { font: inherit; }
+.grid-scroll { overflow: auto; max-height: 70vh; border: 1px solid #b8c0cc; border-radius: 4px; }
+table.grid { display: table; width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: .85rem; }
+table.grid th, table.grid td { border-right: 1px solid #dde2ea; border-bottom: 1px solid #dde2ea; padding: .25rem .45rem; text-align: left; white-space: nowrap; vertical-align: middle; }
+table.grid thead th { position: sticky; top: 0; z-index: 2; background: #1f3a5f; color: #fff; font-weight: 600; border-bottom: 2px solid #14263f; }
+table.grid tbody tr:nth-child(even) td { background: #f7f9fc; }
+table.grid tbody tr:hover td { background: #e8f0fb; }
+table.grid input, table.grid select { font: inherit; padding: .1rem .25rem; border: 1px solid transparent; background: transparent; border-radius: 2px; }
+table.grid input:hover, table.grid select:hover { border-color: #aab4c3; background: #fff; }
+table.grid input:focus, table.grid select:focus { border-color: #1f6feb; background: #fff; outline: 2px solid #9ec1ff; }
 table.grid tr.critical td { background: #fdeaea; }
+table.grid tr.critical:hover td { background: #fbd9d9; }
+table.grid td:nth-child(3), table.grid th:nth-child(3) { min-width: 18rem; }
 .row-actions button { margin-right: .15rem; }
 
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: #ccc; border: 1px solid #ccc; }
