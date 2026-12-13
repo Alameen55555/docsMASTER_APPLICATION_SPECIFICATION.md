@@ -43,7 +43,7 @@ table.grid input:hover, table.grid select:hover { border-color: #aab4c3; backgro
 table.grid input:focus, table.grid select:focus { border-color: #1f6feb; background: #fff; outline: 2px solid #9ec1ff; }
 table.grid tr.critical td { background: #fdeaea; }
 table.grid tr.critical:hover td { background: #fbd9d9; }
-table.grid td:nth-child(3), table.grid th:nth-child(3) { min-width: 18rem; }
+table[aria-label="Schedule grid"] td:nth-child(3), table[aria-label="Schedule grid"] th:nth-child(3) { min-width: 18rem; }
 .row-actions button { margin-right: .15rem; }
 
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: #ccc; border: 1px solid #ccc; }
@@ -94,3 +94,59 @@ table.split-grid { display: table; table-layout: fixed; border-collapse: separat
 .split-right svg { display: block; }
 .split-help { font-size: .85rem; color: #445; margin: .25rem 0 .5rem; }
 .split-legend i { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; margin: 0 .25rem 0 .75rem; vertical-align: middle; }
+
+/* Lumen-style theme (approximate palette; replace the variables with the approved brand colours) */
+:root {
+  --lumen-navy: #00205b;
+  --lumen-blue: #0057b8;
+  --lumen-blue-dark: #003f88;
+  --lumen-sky: #e6f0fb;
+  --lumen-green: #00a859;
+  --lumen-grey: #f3f5f8;
+  --lumen-line: #c8d3e1;
+}
+body { background: #fff; color: #14213d; }
+.topbar { background: var(--lumen-navy); border-bottom: 4px solid var(--lumen-green); padding: .6rem 1rem; }
+.topbar strong { letter-spacing: .12em; font-size: 1.1rem; }
+.nav { background: var(--lumen-grey); border-right: 1px solid var(--lumen-line); }
+.nav a { color: var(--lumen-navy); border-left: 4px solid transparent; }
+.nav a:hover { background: var(--lumen-sky); }
+.nav a.active { background: var(--lumen-sky); border-left-color: var(--lumen-green); color: var(--lumen-navy); }
+main a { color: var(--lumen-blue); }
+h1 { color: var(--lumen-navy); border-bottom: 3px solid var(--lumen-green); padding-bottom: .3rem; display: inline-block; }
+h2, h3 { color: var(--lumen-navy); }
+:focus-visible { outline-color: var(--lumen-green); }
+
+button { font: inherit; background: var(--lumen-blue); color: #fff; border: 1px solid var(--lumen-blue-dark); border-radius: 4px; padding: .3rem .8rem; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--lumen-blue-dark); }
+button:active:not(:disabled) { background: var(--lumen-navy); }
+button:disabled { background: #b9c4d3; border-color: #b9c4d3; color: #fff; cursor: not-allowed; }
+button[aria-pressed="true"], button[aria-selected="true"] { background: var(--lumen-navy); border-color: var(--lumen-navy); box-shadow: inset 0 -3px 0 var(--lumen-green); }
+.topbar button { background: transparent; border-color: rgba(255,255,255,.6); }
+.topbar button:hover:not(:disabled) { background: rgba(255,255,255,.18); }
+.row-actions button, table.grid button { padding: .1rem .55rem; font-size: .8rem; }
+.split-grid .twisty button { background: none; color: inherit; border: none; padding: 0; }
+.split-grid .twisty button:hover:not(:disabled) { background: none; }
+
+input, select, textarea { font: inherit; border: 1px solid #9fb1c7; border-radius: 4px; padding: .25rem .4rem; background: #fff; color: inherit; }
+input:focus, select:focus, textarea:focus { border-color: var(--lumen-blue); outline: 2px solid #9ec6f2; }
+.selector { background: var(--lumen-grey); border: 1px solid var(--lumen-line); border-radius: 6px; }
+.toolbar { background: var(--lumen-grey); border-color: var(--lumen-line); border-radius: 6px 6px 0 0; }
+.cards li, .health, fieldset { border-color: var(--lumen-line); border-radius: 6px; }
+.cards li { background: var(--lumen-sky); }
+.notice { border-radius: 6px; }
+
+.grid-scroll { border-color: var(--lumen-line); border-radius: 6px; }
+table.grid thead th, .split-grid thead th { background: var(--lumen-navy); border-bottom: 3px solid var(--lumen-green); }
+table.grid tbody tr:nth-child(even) td { background: #f5f8fc; }
+table.grid tbody tr:hover td { background: var(--lumen-sky); }
+table.grid { border: 1px solid var(--lumen-line); }
+table.grid td { white-space: normal; }
+table.grid td.col-owner, table.grid th.col-owner { width: 7rem; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.grid td.col-comments, table.grid th.col-comments { min-width: 14rem; max-width: 24rem; }
+table.grid td.col-comments { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.grid thead th { position: sticky; }
+.col-grip { position: absolute; top: 0; right: 0; width: 7px; height: 100%; cursor: col-resize; user-select: none; touch-action: none; }
+.col-grip:hover { background: var(--lumen-green); }
+.split-grid tr.sel td { background: #cfe3fa; }
+.split-help { color: #3b4a63; }

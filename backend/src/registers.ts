@@ -288,7 +288,12 @@ export function registerRegisters(app: Application, db: Db, withProject: WithPro
     const all = await filtered(id, def, req.query);
     const limit = Math.min(Math.max(Number(req.query.limit) || 200, 1), 500);
     const offset = Math.max(Number(req.query.offset) || 0, 0);
-    res.json({ total: all.length, items: all.slice(offset, offset + limit) });
+    const page = all.slice(offset, offset + limit);
+    const cm = (await db.query<{ item_no: number; body: string }>(
+      `SELECT i.item_no, c.body FROM register_comments c JOIN register_items i ON i.id = c.item_id WHERE i.project_id = $1 AND i.kind = $2 ORDER BY c.id`, [id, def.key])).rows;
+    const latest = new Map<number, { body: string; count: number }>();
+    for (const c of cm) latest.set(c.item_no, { body: c.body, count: (latest.get(c.item_no)?.count ?? 0) + 1 });
+    res.json({ total: all.length, items: page.map((i) => ({ ...i, latestComment: latest.get(i.no)?.body ?? "", commentCount: latest.get(i.no)?.count ?? 0 })) });
   }));
 
   app.get(`${base}/:kind/export.csv`, withProject("read", async (req, res, id) => {

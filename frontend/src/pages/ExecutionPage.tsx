@@ -12,7 +12,7 @@ interface KindDef {
 type Fields = Record<string, string | number | null>;
 interface Item {
   no: number; code: string; kind: string; title: string; description: string; owner: string; status: string; priority: string | null; date: string | null;
-  fields: Fields; severity: string | null; overdue: boolean; archived: boolean;
+  fields: Fields; severity: string | null; overdue: boolean; archived: boolean; latestComment?: string; commentCount?: number;
 }
 interface Detail {
   item: Item;
@@ -269,22 +269,24 @@ function Register({ def, pid, canWrite }: { def: KindDef; pid: string; canWrite:
       <table className="grid" aria-label={`${def.plural} table`}>
         <thead>
           <tr>
-            <th>No.</th><th>Title</th><th>Owner</th><th>Status</th>
+            <th>No.</th><th>Title</th><th className="col-owner">Owner</th><th>Status</th>
             {def.priorityLabel && <th>{def.priorityLabel}</th>}
             {def.key === "risk" && <th>Severity</th>}
             {def.dateLabel && <th>{def.dateLabel}</th>}
+            <th className="col-comments">Comments</th>
             <th><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
-          {items === null && <tr><td colSpan={8}>Loading…</td></tr>}
-          {items?.length === 0 && <tr><td colSpan={8}>{archived ? "No archived items." : `No ${def.plural.toLowerCase()} match.`}</td></tr>}
+          {items === null && <tr><td colSpan={9}>Loading…</td></tr>}
+          {items?.length === 0 && <tr><td colSpan={9}>{archived ? "No archived items." : `No ${def.plural.toLowerCase()} match.`}</td></tr>}
           {items?.map((i) => (
             <tr key={i.no} className={i.overdue ? "critical" : undefined} data-overdue={i.overdue ? "true" : "false"}>
-              <td>{i.code}</td><td>{i.title}</td><td>{i.owner}</td><td>{i.status}</td>
+              <td>{i.code}</td><td>{i.title}</td><td className="col-owner">{i.owner}</td><td>{i.status}</td>
               {def.priorityLabel && <td>{i.priority}</td>}
               {def.key === "risk" && <td>{i.severity}</td>}
               {def.dateLabel && <td>{i.date ?? ""}{i.overdue ? " (overdue)" : ""}</td>}
+              <td className="col-comments" title={i.latestComment || undefined}>{i.latestComment ? `${i.latestComment}${(i.commentCount ?? 0) > 1 ? ` (+${(i.commentCount ?? 1) - 1} more)` : ""}` : ""}</td>
               <td><button aria-label={`Open ${i.code}`} onClick={() => setOpen(i.no)}>Open</button></td>
             </tr>
           ))}

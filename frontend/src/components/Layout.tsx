@@ -3,10 +3,12 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { NAV_ITEMS } from "../nav";
 import { ProjectSelector } from "./ProjectSelector";
 import { useAuth } from "../context/AuthContext";
+import { useResizableColumns } from "./useResizableColumns";
 
 export function Layout() {
   const { user, signOut } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
+  useResizableColumns();
   const { pathname } = useLocation();
   const current = NAV_ITEMS.find((n) => pathname.startsWith(n.path));
 
