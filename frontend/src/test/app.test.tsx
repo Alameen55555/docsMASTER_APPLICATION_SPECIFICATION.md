@@ -19,6 +19,12 @@ const SCHEDULE = {
   ],
 };
 
+const RISK_KIND = {
+  key: "risk", label: "Risk", plural: "Risks", statuses: ["Open", "Closed"], priorityLabel: null, priorities: [], descriptionLabel: "Description", dateLabel: "Estimated completion date (ECD)",
+  fields: [{ key: "probability", label: "Probability (1-5)", type: "int", min: 1, max: 5, required: true, default: 3 }, { key: "impact", label: "Impact (1-5)", type: "int", min: 1, max: 5, required: true, default: 3 }, { key: "response", label: "Response", type: "rich" }],
+};
+const RISK_ITEM = { no: 1, code: "R-001", kind: "risk", title: "Vendor delay", description: "", owner: "Sam", status: "Open", priority: null, date: "2020-01-01", fields: { probability: 4, impact: 3, response: "" }, severity: "High", severityScore: 12, overdue: true, archived: false };
+
 function mockApi(signedIn: boolean) {
   vi.stubGlobal(
     "fetch",
@@ -33,6 +39,10 @@ function mockApi(signedIn: boolean) {
       if (url.endsWith("/sections")) return ok([{ key: "scope", content: "<p>Scope text</p>", enabled: true, version: 1 }, { key: "risk_plan", content: "", enabled: false, version: 1 }]);
       if (url === "/api/about/image/meta") return ok({ state: "default" });
       if (url.endsWith("/schedule")) return ok(SCHEDULE);
+      if (url === "/api/register-kinds") return ok([RISK_KIND]);
+      if (url.includes("/registers/risk?")) return ok({ total: 2, items: [RISK_ITEM, { ...RISK_ITEM, no: 2, code: "R-002", title: "Fine", overdue: false }] });
+      if (url.includes("/registers/risk") && init?.method === "POST") return { ok: true, json: async () => RISK_ITEM };
+      if (url.endsWith("/registers/overview")) return ok({ risk: { label: "Risks", total: 2, open: 2, overdue: 1, highOrCritical: 1 } });
       return ok([]);
     }),
   );
@@ -75,8 +85,8 @@ describe("navigation (signed in)", () => {
   });
 
   it("renders non-About routes as honest shells", async () => {
-    renderApp("/execution");
-    expect(await screen.findByRole("heading", { level: 1, name: "Execution" })).toBeInTheDocument();
+    renderApp("/portfolio");
+    expect(await screen.findByRole("heading", { level: 1, name: "Portfolio" })).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(/page shell only/i);
   });
 });
@@ -157,6 +167,42 @@ describe("Project Schedule views", () => {
     });
   });
 });
+describe("Execution registers", () => {
+  beforeEach(() => {
+    mockApi(true);
+    sessionStorage.setItem("lipmp.devToken", "dev:pm@example.invalid");
+    localStorage.setItem("lipmp.selectedProject", "PRJ-001");
+  });
+
+  it("shows the eight sections in order and the overview", async () => {
+    renderApp("/execution");
+    expect(await screen.findByRole("region", { name: "Execution overview" })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Risks", "Issues", "Action Items", "Milestones", "Change Requests", "Decisions", "Meeting Notes"]);
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("lists risks with severity and overdue highlighting, and creates a risk with typed fields", async () => {
+    renderApp("/execution");
+    fireEvent.click(await screen.findByRole("tab", { name: "Risks" }));
+    const table = await screen.findByRole("table", { name: "Risks table" });
+    const rows = within(table).getAllByRole("row");
+    expect(rows[1]).toHaveAttribute("data-overdue", "true");
+    expect(rows[1]).toHaveTextContent("High");
+    expect(rows[2]).toHaveAttribute("data-overdue", "false");
+    fireEvent.click(await screen.findByRole("button", { name: "New risk" }));
+    fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "New risk" } });
+    fireEvent.change(screen.getByLabelText("Impact (1-5)"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create risk" }));
+    const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    await vi.waitFor(() => {
+      const c = calls.find(([u, i]) => String(u).endsWith("/registers/risk") && i?.method === "POST");
+      expect(c).toBeTruthy();
+      const b = JSON.parse(c![1].body);
+      expect(b).toMatchObject({ title: "New risk", status: "Open", fields: { probability: 3, impact: 5 } });
+    });
+  });
+});
+
 describe("rich text sanitize", () => {
   it("strips scripts and event handlers", () => {
     const out = sanitize('<p onclick="x()">hi</p><script>alert(1)</script><b>ok</b>');

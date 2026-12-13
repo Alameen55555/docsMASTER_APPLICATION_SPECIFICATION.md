@@ -200,6 +200,47 @@ export const MIGRATIONS: { id: string; sql: string[] }[] = [
     id: "004_task_actuals",
     sql: [`ALTER TABLE tasks ADD COLUMN actual_start TEXT`, `ALTER TABLE tasks ADD COLUMN actual_finish TEXT`],
   },
+      {
+        // One table for risks, issues, actions, decisions, change requests and meeting notes.
+        // Kind-specific fields live in `fields` (JSON text) and are validated by registers.ts.
+        id: "005_registers",
+        sql: [
+          `CREATE TABLE register_items (
+            id SERIAL PRIMARY KEY,
+            project_id INTEGER NOT NULL REFERENCES projects(id),
+            kind TEXT NOT NULL,
+            item_no INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            owner TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL,
+            priority TEXT,
+            key_date TEXT,
+            fields TEXT NOT NULL DEFAULT '{}',
+            created_by INTEGER NOT NULL REFERENCES users(id),
+            created_at TIMESTAMP NOT NULL DEFAULT now(),
+            updated_at TIMESTAMP NOT NULL DEFAULT now(),
+            archived_at TIMESTAMP
+          )`,
+          `CREATE UNIQUE INDEX idx_register_items_no ON register_items (project_id, kind, item_no)`,
+          `CREATE TABLE register_comments (
+            id SERIAL PRIMARY KEY,
+            item_id INTEGER NOT NULL REFERENCES register_items(id),
+            body TEXT NOT NULL,
+            author_id INTEGER NOT NULL REFERENCES users(id),
+            at TIMESTAMP NOT NULL DEFAULT now()
+          )`,
+          `CREATE TABLE register_history (
+            id SERIAL PRIMARY KEY,
+            item_id INTEGER NOT NULL REFERENCES register_items(id),
+            field TEXT NOT NULL,
+            old_value TEXT,
+            new_value TEXT,
+            actor_id INTEGER NOT NULL REFERENCES users(id),
+            at TIMESTAMP NOT NULL DEFAULT now()
+          )`,
+        ],
+      },
 ];
 
 export async function migrate(db: Db) {

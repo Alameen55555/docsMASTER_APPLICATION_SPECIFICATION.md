@@ -4,6 +4,7 @@ import { AboutPage } from "./pages/AboutPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModuleShell } from "./pages/ModuleShell";
+import { ExecutionPage } from "./pages/ExecutionPage";
 import { SchedulePage } from "./pages/SchedulePage";
 import { INITIATION_TABS, PLANNING_TABS, ProjectWorkspace } from "./pages/ProjectWorkspace";
 import { ProjectProvider } from "./context/ProjectContext";
@@ -20,9 +21,10 @@ export function App() {
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
-          {NAV_ITEMS.filter((n) => !["About", "Initiation", "Planning", "Project Schedule"].includes(n.label)).map((n) => (
+          {NAV_ITEMS.filter((n) => !["About", "Initiation", "Planning", "Execution", "Project Schedule"].includes(n.label)).map((n) => (
             <Route key={n.path} path={n.path} element={<ModuleShell title={n.label} />} />
           ))}
+          <Route path="/execution" element={<ExecutionPage />} />
           <Route path="/project-schedule" element={<SchedulePage />} />
           <Route path="/initiation" element={<ProjectWorkspace title="Initiation" tabs={INITIATION_TABS} />} />
           <Route path="/planning" element={<ProjectWorkspace title="Planning" tabs={PLANNING_TABS} />} />
