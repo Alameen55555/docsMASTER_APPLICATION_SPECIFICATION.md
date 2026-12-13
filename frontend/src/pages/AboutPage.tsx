@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageShell } from "../components/PageShell";
 import { ReplaceableImage } from "../components/ReplaceableImage";
+import { api } from "../context/AuthContext";
 
 interface Info {
   version: string;
@@ -16,7 +17,7 @@ const CARDS = ["Lifecycle", "Advanced Scheduling", "Risks and Issues", "Actions"
 export function AboutPage() {
   const [info, setInfo] = useState<Info | null>(null);
   useEffect(() => {
-    fetch("/api/about").then((r) => r.json()).then(setInfo).catch(() => setInfo(null));
+    api("/api/about").then((r) => r.json()).then(setInfo).catch(() => setInfo(null));
   }, []);
 
   return (

@@ -1,0 +1,93 @@
+export interface Db {
+  query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
+}
+
+export const ROLES = [
+  "System Administrator",
+  "Portfolio Administrator",
+  "Program Manager",
+  "Project Manager",
+  "Project Contributor",
+  "Read-Only User",
+] as const;
+export type RoleName = (typeof ROLES)[number];
+
+// Ordered, append-only migrations. Never edit an applied migration; add a new one.
+export const MIGRATIONS: { id: string; sql: string[] }[] = [
+  {
+    id: "001_foundation",
+    sql: [
+      `CREATE TABLE roles (id SERIAL PRIMARY KEY, name TEXT NOT NULL UNIQUE)`,
+      `CREATE TABLE users (
+        id SERIAL PRIMARY KEY,
+        entra_oid TEXT UNIQUE,
+        email TEXT NOT NULL UNIQUE,
+        display_name TEXT NOT NULL,
+        role_id INTEGER NOT NULL REFERENCES roles(id),
+        active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMP NOT NULL DEFAULT now(),
+        updated_at TIMESTAMP NOT NULL DEFAULT now()
+      )`,
+      `CREATE TABLE portfolios (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE,
+        created_at TIMESTAMP NOT NULL DEFAULT now()
+      )`,
+      `CREATE TABLE programs (
+        id SERIAL PRIMARY KEY,
+        portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+        name TEXT NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT now()
+      )`,
+      `CREATE TABLE projects (
+        id SERIAL PRIMARY KEY,
+        program_id INTEGER REFERENCES programs(id),
+        name TEXT NOT NULL,
+        customer TEXT NOT NULL DEFAULT 'TBD',
+        manager_id INTEGER REFERENCES users(id),
+        status TEXT NOT NULL DEFAULT 'Initiation',
+        health TEXT NOT NULL DEFAULT 'Green',
+        progress INTEGER NOT NULL DEFAULT 0,
+        created_by INTEGER REFERENCES users(id),
+        created_at TIMESTAMP NOT NULL DEFAULT now(),
+        updated_at TIMESTAMP NOT NULL DEFAULT now(),
+        archived_at TIMESTAMP
+      )`,
+      `CREATE TABLE project_memberships (
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        member_role TEXT NOT NULL,
+        PRIMARY KEY (project_id, user_id)
+      )`,
+      `CREATE TABLE audit_events (
+        id SERIAL PRIMARY KEY,
+        actor_id INTEGER REFERENCES users(id),
+        action TEXT NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        detail TEXT,
+        created_at TIMESTAMP NOT NULL DEFAULT now()
+      )`,
+      `CREATE INDEX idx_projects_archived ON projects (archived_at)`,
+      `CREATE INDEX idx_memberships_user ON project_memberships (user_id)`,
+      `CREATE INDEX idx_audit_entity ON audit_events (entity_type, entity_id)`,
+    ],
+  },
+];
+
+export async function migrate(db: Db) {
+  try {
+    await db.query(`SELECT 1 FROM schema_migrations LIMIT 1`);
+  } catch {
+    await db.query(`CREATE TABLE schema_migrations (id TEXT PRIMARY KEY, applied_at TIMESTAMP)`);
+  }
+  const done = new Set((await db.query<{ id: string }>(`SELECT id FROM schema_migrations`)).rows.map((r) => r.id));
+  for (const m of MIGRATIONS) {
+    if (done.has(m.id)) continue;
+    for (const stmt of m.sql) await db.query(stmt);
+    await db.query(`INSERT INTO schema_migrations (id, applied_at) VALUES ($1, now())`, [m.id]);
+  }
+  for (const name of ROLES) {
+    await db.query(`INSERT INTO roles (name) SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM roles WHERE name = $1)`, [name]);
+  }
+}

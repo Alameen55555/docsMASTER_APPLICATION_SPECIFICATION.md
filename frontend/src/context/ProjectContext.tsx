@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { api } from "./AuthContext";
+
 export interface Project {
   id: string;
   name: string;
@@ -17,6 +19,8 @@ interface Ctx {
   search: (q: string) => Promise<void>;
   select: (id: string) => void;
   create: (name: string) => Promise<void>;
+  update: (id: string, patch: Partial<Pick<Project, "status" | "health" | "progress">>) => Promise<void>;
+  archive: (id: string) => Promise<void>;
   error: string | null;
 }
 
@@ -32,7 +36,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   const search = useCallback(async (q: string) => {
     try {
-      const r = await fetch(`/api/projects?q=${encodeURIComponent(q)}`);
+      const r = await api(`/api/projects?q=${encodeURIComponent(q)}`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       setProjects(await r.json());
       setError(null);
@@ -54,11 +58,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   };
 
   const create = async (name: string) => {
-    const r = await fetch("/api/projects", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
+    const r = await api("/api/projects", { method: "POST", body: JSON.stringify({ name }) });
     if (!r.ok) {
       setError((await r.json()).error ?? "Create failed");
       return;
@@ -68,9 +68,29 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     select(p.id);
   };
 
+  const update = async (id: string, patch: Partial<Pick<Project, "status" | "health" | "progress">>) => {
+    const r = await api(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
+    if (!r.ok) {
+      setError((await r.json()).error ?? "Update failed");
+      return;
+    }
+    setError(null);
+    await search("");
+  };
+
+  const archive = async (id: string) => {
+    const r = await api(`/api/projects/${id}`, { method: "DELETE" });
+    if (!r.ok) {
+      setError((await r.json()).error ?? "Archive failed");
+      return;
+    }
+    setError(null);
+    await search("");
+  };
+
   const selected = projects.find((p) => p.id === selectedId) ?? null;
   return (
-    <ProjectContext.Provider value={{ projects, selected, recent, search, select, create, error }}>
+    <ProjectContext.Provider value={{ projects, selected, recent, search, select, create, update, archive, error }}>
       {children}
     </ProjectContext.Provider>
   );

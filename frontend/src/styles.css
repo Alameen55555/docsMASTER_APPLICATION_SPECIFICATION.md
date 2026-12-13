@@ -13,6 +13,7 @@ main { flex: 1; padding: 1rem 1.5rem; max-width: 70rem; }
 .selector { display: grid; gap: .4rem; padding: .75rem; border: 1px solid #c8d0da; margin-bottom: 1rem; }
 .chip { margin-right: .3rem; }
 .error { color: #a40000; }
+.login { max-width: 28rem; margin: 3rem auto; display: grid; gap: .75rem; }
 .notice { background: #fff6dc; border: 1px solid #e0c36a; padding: .6rem; }
 .subtitle { font-style: italic; }
 .cards { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; }

@@ -1,60 +1,101 @@
-import express from "express";
+import express, { type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import cors from "cors";
-
-export interface Project {
-  id: string;
-  name: string;
-  manager: string;
-  customer: string;
-  status: string;
-  health: "Green" | "Yellow" | "Red";
-  progress: number;
-}
-
-// Synthetic placeholder data only. Replaced by PostgreSQL in Phase 2.
-const projects: Project[] = [
-  { id: "PRJ-001", name: "Sample Network Implementation", manager: "Jordan Lee", customer: "Sample Agency A", status: "Execution", health: "Green", progress: 42 },
-  { id: "PRJ-002", name: "Sample Site Migration", manager: "Sam Rivera", customer: "Sample Agency B", status: "Planning", health: "Yellow", progress: 15 },
-];
+import type { Db } from "./db.js";
+import { requireAuth, type AuthConfig } from "./auth.js";
+import { listUsers } from "./users.js";
+import {
+  accessFor, archiveProject, canCreate, createProject, getProject, listMembers, listProjects,
+  parseCode, removeMember, setMember, updateProject, validatePatch, type MemberRole,
+} from "./projects.js";
 
 const aboutInfo = {
-  version: "0.1.0",
+  version: "0.2.0",
   releaseDate: "2026-12-12",
   owner: "Lumen Public Sector PMO (placeholder)",
   supportContact: "support@example.invalid",
   updatedDate: "2026-12-12",
 };
 
-export function createApp() {
+const wrap = (fn: (req: Request, res: Response) => Promise<unknown>): RequestHandler => (req, res, next) => {
+  fn(req, res).catch(next);
+};
+
+export function createApp(opts: { db: Db; auth: AuthConfig; corsOrigins?: string[] }) {
+  const { db } = opts;
   const app = express();
-  app.use(cors({ origin: ["http://localhost:5173"] }));
+  app.use(cors({ origin: opts.corsOrigins ?? ["http://localhost:5173"] }));
   app.use(express.json({ limit: "100kb" }));
 
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  app.get("/api/auth/config", (_req, res) => res.json({ mode: opts.auth.mode }));
+  app.get("/api/auth/dev-users", wrap(async (_req, res) => {
+    if (opts.auth.mode !== "dev") return res.status(404).json({ error: "Not found" });
+    res.json(await listUsers(db));
+  }));
+
+  app.use("/api", requireAuth(db, opts.auth));
+
+  app.get("/api/me", (req, res) => res.json(req.user));
   app.get("/api/about", (_req, res) => res.json(aboutInfo));
-  app.get("/api/projects", (req, res) => {
-    const q = String(req.query.q ?? "").toLowerCase();
-    res.json(projects.filter((p) => !q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)));
-  });
-  app.get("/api/projects/:id", (req, res) => {
-    const p = projects.find((x) => x.id === req.params.id);
-    if (!p) return res.status(404).json({ error: "Project not found" });
-    res.json(p);
-  });
-  app.post("/api/projects", (req, res) => {
+
+  app.get("/api/projects", wrap(async (req, res) => {
+    res.json(await listProjects(db, req.user!, String(req.query.q ?? "")));
+  }));
+
+  app.post("/api/projects", wrap(async (req, res) => {
+    if (!canCreate(req.user!)) return res.status(403).json({ error: "Not permitted to create projects" });
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     if (!name || name.length > 200) return res.status(400).json({ error: "A name of 1-200 characters is required" });
-    const p: Project = {
-      id: `PRJ-${String(projects.length + 1).padStart(3, "0")}`,
-      name,
-      manager: "Unassigned",
-      customer: "TBD",
-      status: "Initiation",
-      health: "Green",
-      progress: 0,
-    };
-    projects.push(p);
-    res.status(201).json(p);
+    const customer = typeof req.body?.customer === "string" ? req.body.customer.trim().slice(0, 200) : undefined;
+    res.status(201).json(await createProject(db, req.user!, name, customer));
+  }));
+
+  // Resolves :id and enforces project-level access in the backend.
+  const withProject = (need: "read" | "write", fn: (req: Request, res: Response, id: number) => Promise<unknown>) =>
+    wrap(async (req, res) => {
+      const id = parseCode(String(req.params.id));
+      if (id === null) return res.status(404).json({ error: "Project not found" });
+      const access = await accessFor(db, req.user!, id);
+      if (access === "none") return res.status(404).json({ error: "Project not found" });
+      if (need === "write" && access !== "write") return res.status(403).json({ error: "Forbidden" });
+      await fn(req, res, id);
+    });
+
+  app.get("/api/projects/:id", withProject("read", async (_req, res, id) => res.json(await getProject(db, id))));
+
+  app.patch("/api/projects/:id", withProject("write", async (req, res, id) => {
+    const v = validatePatch(req.body);
+    if (!v.ok) return res.status(400).json({ error: v.error });
+    res.json(await updateProject(db, req.user!, id, v.patch));
+  }));
+
+  app.delete("/api/projects/:id", withProject("write", async (req, res, id) => {
+    await archiveProject(db, req.user!, id);
+    res.status(204).end();
+  }));
+
+  app.get("/api/projects/:id/members", withProject("read", async (_req, res, id) => res.json(await listMembers(db, id))));
+
+  app.put("/api/projects/:id/members/:userId", withProject("write", async (req, res, id) => {
+    const userId = Number(req.params.userId);
+    const role = req.body?.memberRole as MemberRole;
+    if (!Number.isInteger(userId) || !["Manager", "Contributor", "Reader"].includes(role)) {
+      return res.status(400).json({ error: "valid userId and memberRole required" });
+    }
+    const exists = await db.query(`SELECT 1 AS x FROM users WHERE id = $1 AND active = TRUE`, [userId]);
+    if (!exists.rows[0]) return res.status(400).json({ error: "Unknown user" });
+    await setMember(db, req.user!, id, userId, role);
+    res.json(await listMembers(db, id));
+  }));
+
+  app.delete("/api/projects/:id/members/:userId", withProject("write", async (req, res, id) => {
+    await removeMember(db, req.user!, id, Number(req.params.userId));
+    res.status(204).end();
+  }));
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
   });
   return app;
 }
