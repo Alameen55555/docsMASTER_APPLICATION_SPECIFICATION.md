@@ -15,11 +15,11 @@ const preview = (b: object, who = pm) => request(app).post(`${P}/reports/preview
 const create = (b: object, who = pm) => request(app).post(`${P}/reports`).set(who).send(b);
 
 describe("report catalog and validation", () => {
-  it("lists nine report types, marking unbuilt ones unavailable", async () => {
+  it("lists nine report types, marking the unbuilt one unavailable", async () => {
     const r = await request(app).get("/api/report-types").set(pm);
     expect(r.body.types.map((t: { key: string }) => t.key)).toHaveLength(9);
-    expect(r.body.types.find((t: { key: string }) => t.key === "closure").available).toBe(false);
-    expect((await preview({ type: "closure" })).status).toBe(400);
+    expect(r.body.types.find((t: { key: string }) => t.key === "portfolio").available).toBe(false);
+    expect((await preview({ type: "portfolio" })).status).toBe(400);
   });
 
   it("rejects bad input", async () => {

@@ -278,6 +278,61 @@ export const MIGRATIONS: { id: string; sql: string[] }[] = [
           `CREATE UNIQUE INDEX idx_report_versions_no ON report_versions (report_id, version)`,
         ],
       },
+      {
+        id: "007_closure",
+        sql: [
+          `CREATE TABLE closure_items (
+            id SERIAL PRIMARY KEY,
+            project_id INTEGER NOT NULL REFERENCES projects(id),
+            kind TEXT NOT NULL,
+            item_no INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            status TEXT NOT NULL,
+            owner TEXT NOT NULL DEFAULT '',
+            key_date TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            detail TEXT NOT NULL DEFAULT '',
+            created_by INTEGER NOT NULL REFERENCES users(id),
+            updated_at TIMESTAMP NOT NULL DEFAULT now()
+          )`,
+          `CREATE UNIQUE INDEX idx_closure_items_no ON closure_items (project_id, kind, item_no)`,
+          `CREATE TABLE closure_state (
+            project_id INTEGER PRIMARY KEY REFERENCES projects(id),
+            acceptance_status TEXT NOT NULL DEFAULT 'Not Requested',
+            accepted_by TEXT NOT NULL DEFAULT '',
+            acceptance_date TEXT,
+            acceptance_notes TEXT NOT NULL DEFAULT '',
+            closure_date TEXT,
+            closed_by INTEGER REFERENCES users(id),
+            closed_at TIMESTAMP
+          )`,
+          `CREATE TABLE benefits (
+            id SERIAL PRIMARY KEY,
+            project_id INTEGER NOT NULL REFERENCES projects(id),
+            benefit_no INTEGER NOT NULL,
+            kpi TEXT NOT NULL,
+            unit TEXT NOT NULL DEFAULT '',
+            baseline DOUBLE PRECISION,
+            target DOUBLE PRECISION,
+            owner TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'Not Started',
+            comments TEXT NOT NULL DEFAULT '',
+            created_by INTEGER NOT NULL REFERENCES users(id),
+            created_at TIMESTAMP NOT NULL DEFAULT now()
+          )`,
+          `CREATE UNIQUE INDEX idx_benefits_no ON benefits (project_id, benefit_no)`,
+          `CREATE TABLE benefit_measurements (
+            id SERIAL PRIMARY KEY,
+            benefit_id INTEGER NOT NULL REFERENCES benefits(id),
+            measured_on TEXT NOT NULL,
+            actual DOUBLE PRECISION NOT NULL,
+            comments TEXT NOT NULL DEFAULT '',
+            recorded_by INTEGER NOT NULL REFERENCES users(id),
+            recorded_at TIMESTAMP NOT NULL DEFAULT now()
+          )`,
+          `CREATE UNIQUE INDEX idx_benefit_meas_date ON benefit_measurements (benefit_id, measured_on)`,
+        ],
+      },
 ];
 
 export async function migrate(db: Db) {

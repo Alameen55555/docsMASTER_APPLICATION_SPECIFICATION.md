@@ -6,6 +6,7 @@ import { sanitizeRich } from "./sanitize.js";
 import { buildSchedule } from "./schedule.js";
 import { toCsv } from "./scheduleTools.js";
 import { milestonesFor, registerItems } from "./registers.js";
+import { benefitsData, closureItems, closureState, readiness } from "./closure.js";
 
 type WithProject = (need: "read" | "write", fn: (req: Request, res: Response, id: number) => Promise<unknown>) => RequestHandler;
 type Wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => RequestHandler;
@@ -35,6 +36,15 @@ export const SECTION_TITLES: Record<string, { title: string; editable: boolean }
   resources: { title: "Resources", editable: false },
   finances: { title: "Finances", editable: false },
   management_attention: { title: "Management attention", editable: true },
+  closure_summary: { title: "Closure summary", editable: true },
+  closure_checklist: { title: "Completion checklist", editable: false },
+  closure_acceptance: { title: "Customer acceptance", editable: false },
+  closure_deliverables: { title: "Final deliverables", editable: false },
+  closure_open_items: { title: "Final risks and issues", editable: false },
+  closure_lessons: { title: "Lessons learned", editable: false },
+  benefits_summary: { title: "Benefits summary", editable: true },
+  benefits_table: { title: "Benefits and KPIs", editable: false },
+  benefits_measurements: { title: "Benefit measurements", editable: false },
 };
 
 export const REPORT_TYPES: { key: string; label: string; available: boolean; sections: string[]; note?: string }[] = [
@@ -45,8 +55,8 @@ export const REPORT_TYPES: { key: string; label: string; available: boolean; sec
   { key: "actions", label: "Actions", available: true, sections: ["actions"] },
   { key: "schedule_performance", label: "Schedule Performance", available: true, sections: ["health", "schedule", "milestones"] },
   { key: "portfolio", label: "Portfolio", available: false, sections: [], note: "Saved portfolio reports are not built yet; the Portfolio dashboard has a CSV export." },
-  { key: "closure", label: "Closure", available: false, sections: [], note: "Closure reports arrive with the Closure module." },
-  { key: "benefits_realization", label: "Benefits Realization", available: false, sections: [], note: "Benefits Realization reports arrive with the Closure module." },
+  { key: "closure", label: "Closure", available: true, sections: ["closure_summary", "overview", "closure_checklist", "closure_acceptance", "closure_deliverables", "closure_open_items", "closure_lessons", "benefits_table"] },
+  { key: "benefits_realization", label: "Benefits Realization", available: true, sections: ["benefits_summary", "benefits_table", "benefits_measurements"] },
 ];
 
 type Input = { title: string; type: string; sections: { key: string; narrative: string }[] };
@@ -185,6 +195,58 @@ export async function buildSections(db: Db, projectId: number, input: Input): Pr
         if (unassigned) notes.push(`${unassigned} task(s) have no assignee.`);
         if (!by.size) missing.push("No tasks have assignees; resource figures are unavailable.");
         notes.push("Effort, capacity and cost per resource are not tracked yet.");
+        break;
+      }
+      case "closure_checklist": {
+        const items = await closureItems(db, projectId, "checklist");
+        tables.push({ caption: "Checklist", headers: ["ID", "Item", "Status", "Owner", "Date", "Notes"], rows: items.map((i) => [i.code, i.title, i.status, dash(i.owner), dash(i.date), dash(i.notes)]) });
+        if (!items.length) missing.push("The completion checklist has no items.");
+        break;
+      }
+      case "closure_acceptance": {
+        const s = await closureState(db, projectId);
+        tables.push({ caption: "Acceptance and closure", headers: ["Field", "Value"], rows: [
+          ["Acceptance status", s.acceptanceStatus], ["Responded by", dash(s.acceptedBy)], ["Acceptance date", dash(s.acceptanceDate)], ["Notes", dash(s.acceptanceNotes)],
+          ["Closure date", dash(s.closureDate)], ["Closure approved by", dash(s.closedBy)],
+        ] });
+        if (!s.acceptanceDate) missing.push("No customer acceptance decision has been recorded.");
+        if (!s.closureDate) missing.push("Closure has not been approved.");
+        break;
+      }
+      case "closure_deliverables": {
+        const items = await closureItems(db, projectId, "deliverable");
+        tables.push({ caption: "Deliverables", headers: ["ID", "Deliverable", "Status", "Owner", "Due", "Notes"], rows: items.map((i) => [i.code, i.title, i.status, dash(i.owner), dash(i.date), dash(i.notes)]) });
+        const out = items.filter((i) => ["Outstanding", "Delivered"].includes(i.status));
+        if (out.length) notes.push(`${out.length} deliverable(s) are not yet accepted or waived.`);
+        if (!items.length) missing.push("No final deliverables are recorded.");
+        break;
+      }
+      case "closure_open_items": {
+        const r = await readiness(db, projectId);
+        tables.push({ caption: "Open risks", headers: ["ID", "Title", "Severity"], rows: r.openRisks.map((x) => [x.code, x.title, dash(x.severity)]) });
+        tables.push({ caption: "Open issues", headers: ["ID", "Title", "Priority"], rows: r.openIssues.map((x) => [x.code, x.title, dash(x.priority)]) });
+        break;
+      }
+      case "closure_lessons": {
+        const items = await closureItems(db, projectId, "lesson");
+        tables.push({ caption: "Lessons", headers: ["ID", "Category", "Lesson", "Recommendation", "Owner"], rows: items.map((i) => [i.code, i.status, i.title, dash(i.detail), dash(i.owner)]) });
+        if (!items.length) missing.push("No lessons learned have been recorded.");
+        break;
+      }
+      case "benefits_table": {
+        const bs = await benefitsData(db, projectId);
+        tables.push({ caption: "Benefits", headers: ["ID", "KPI", "Unit", "Baseline", "Target", "Latest actual", "Measured on", "Months measured", "Status", "Owner"], rows: bs.map((b) => [b.code, b.kpi, dash(b.unit), dash(b.baseline), dash(b.target), dash(b.latest?.actual), dash(b.latest?.measuredOn), `${b.monthsMeasured} of ${b.requiredMonths}`, b.status, dash(b.owner)]) });
+        if (!bs.length) missing.push("No benefits or KPIs are defined.");
+        for (const b of bs) {
+          if (b.baseline === null || b.target === null) missing.push(`${b.code}: baseline or target is missing.`);
+          if (!b.monitoringComplete) missing.push(`${b.code}: measured in ${b.monthsMeasured} of ${b.requiredMonths} required months.`);
+        }
+        break;
+      }
+      case "benefits_measurements": {
+        const bs = await benefitsData(db, projectId);
+        tables.push({ caption: "Measurements", headers: ["ID", "KPI", "Measured on", "Actual", "Comments"], rows: bs.flatMap((b) => b.measurements.map((m) => [b.code, b.kpi, m.measuredOn, String(m.actual), dash(m.comments)])) });
+        if (!bs.some((b) => b.measurements.length)) missing.push("No measurements have been recorded.");
         break;
       }
       case "finances":

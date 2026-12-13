@@ -36,6 +36,15 @@ const PORTFOLIO = {
   projects: [{ id: "PRJ-001", name: "Demo", customer: "C", portfolio: "(Unassigned)", program: "(Unassigned)", manager: "Jordan Lee", status: "Planning", health: "Green", progress: 10, startDate: "2027-01-04", targetDate: "2027-03-01", forecastFinish: null, baselineFinish: null, finishVariance: null, scheduleError: false, overdueTasks: 0, openRisks: 3, highRisks: 1, openIssues: 0, criticalIssues: 0, overdueActions: 0, milestonesDue: 2, milestonesOverdue: 1 }],
 };
 
+const CLOSURE = {
+  state: { acceptanceStatus: "Not Requested", acceptedBy: "", acceptanceDate: null, acceptanceNotes: "", closureDate: null, closedAt: null, closedBy: null },
+  readiness: { ready: false, blockers: ["1 checklist item(s) are still open."], warnings: ["1 risk(s) are still open."], openRisks: [{ code: "R-001", title: "Vendor delay" }], openIssues: [] },
+  template: [], acceptanceStatuses: ["Not Requested", "Pending", "Accepted", "Accepted with Conditions", "Rejected"],
+  kinds: { checklist: { label: "Completion checklist item", statuses: ["Open", "Done", "N/A"] }, deliverable: { label: "Final deliverable", statuses: ["Outstanding", "Delivered", "Accepted", "Waived"] }, lesson: { label: "Lesson learned", statuses: ["Went well", "Needs improvement", "Recommendation"] } },
+  checklist: [{ no: 1, code: "CL-001", kind: "checklist", title: "Archive documents", status: "Open", owner: "", date: null, notes: "", detail: "" }], deliverables: [], lessons: [],
+};
+const BENEFITS = { statuses: ["Not Started", "On Track", "At Risk", "Achieved", "Not Achieved"], requiredMonths: 3, benefits: [{ no: 1, code: "B-001", kpi: "Uptime", unit: "%", baseline: 90, target: 99, owner: "", status: "On Track", comments: "", measurements: [{ measuredOn: "2026-01-10", actual: 95, comments: "" }], monthsMeasured: 1, requiredMonths: 3, monitoringComplete: false }] };
+
 const REPORT_CATALOG = {
   types: [
     { key: "executive_status", label: "Executive Status", available: true, sections: ["executive_summary", "milestones"] },
@@ -60,6 +69,9 @@ function mockApi(signedIn: boolean) {
       if (url.endsWith("/schedule")) return ok(SCHEDULE);
       if (url === "/api/register-kinds") return ok([RISK_KIND]);
       if (url.startsWith("/api/portfolio")) return ok(PORTFOLIO);
+      if (url.endsWith("/closure")) return ok(CLOSURE);
+      if (url.endsWith("/closure/benefits")) return ok(BENEFITS);
+      if (url.endsWith("/closure/items") && init?.method === "POST") return { ok: true, status: 201, json: async () => ({}) };
       if (url === "/api/report-types") return ok(REPORT_CATALOG);
       if (url.endsWith("/report-templates")) return ok([]);
       if (url.endsWith("/reports/preview")) return ok({ title: "Executive Status", type: "executive_status", generatedAt: "2026-01-01T00:00:00Z", sections: [{ key: "executive_summary", title: "Executive summary", html: "<h2>Executive summary</h2>", missing: ["No narrative has been written; a person must write or review it."] }] });
@@ -110,8 +122,8 @@ describe("navigation (signed in)", () => {
   });
 
   it("renders non-About routes as honest shells", async () => {
-    renderApp("/closure");
-    expect(await screen.findByRole("heading", { level: 1, name: "Closure" })).toBeInTheDocument();
+    renderApp("/pm-acronyms");
+    expect(await screen.findByRole("heading", { level: 1, name: "PM Acronyms" })).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(/page shell only/i);
   });
 });
@@ -137,6 +149,32 @@ describe("Portfolio", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Hierarchy" }));
     fireEvent.click(await screen.findByRole("button", { name: "Open schedule for PRJ-001" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Project Schedule" })).toBeInTheDocument();
+  });
+});
+
+describe("Closure", () => {
+  beforeEach(() => {
+    mockApi(true);
+    sessionStorage.setItem("lipmp.devToken", "dev:pm@example.invalid");
+    localStorage.setItem("lipmp.selectedProject", "PRJ-001");
+  });
+
+  it("lists the six subsections, the checklist and closure blockers", async () => {
+    renderApp("/closure");
+    expect(await screen.findByText("Archive documents")).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Completion Checklist", "Customer Acceptance", "Final Deliverables", "Lessons Learned", "Closure Report", "Benefits Realization"]);
+    fireEvent.click(screen.getByRole("tab", { name: "Closure Report" }));
+    expect(screen.getByText(/Blocked: 1 checklist item/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve closure" })).toBeDisabled();
+  });
+
+  it("adds a checklist item and shows benefit monitoring progress", async () => {
+    renderApp("/closure");
+    fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Release team" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await vi.waitFor(() => expect((fetch as unknown as { mock: { calls: [string, RequestInit?][] } }).mock.calls.some((c) => c[0].endsWith("/closure/items") && c[1]?.method === "POST")).toBe(true));
+    fireEvent.click(screen.getByRole("tab", { name: "Benefits Realization" }));
+    expect(await screen.findByText(/1 of 3 \(incomplete\)/)).toBeInTheDocument();
   });
 });
 
