@@ -51,7 +51,7 @@ export function AiDrafts({ pid, canWrite }: { pid: string; canWrite: boolean }) 
       )}
       {drafts.length === 0 ? <p>No AI drafts yet.</p> : (
         <table className="grid" aria-label="AI drafts table">
-          <thead><tr><th>Draft</th><th>Type</th><th>Status</th><th>Requested by</th><th /></tr></thead>
+          <thead><tr><th>Draft</th><th>Type</th><th>Status</th><th>Requested by</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {drafts.map((d) => (
               <tr key={d.no}>

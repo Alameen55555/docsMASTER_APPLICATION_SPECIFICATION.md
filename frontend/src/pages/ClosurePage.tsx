@@ -51,7 +51,7 @@ function ItemsTab({ kind, ctx, items }: { kind: "checklist" | "deliverable" | "l
       {closed && <p className="notice" role="note">Closure is approved, so these records are locked. Reopen closure on the Closure Report tab to change them.</p>}
       {kind === "checklist" && editable && <button onClick={() => send("/checklist/template", "POST", {})}>Add template items</button>}
       <table className="grid" aria-label={`${data.kinds[kind].label} table`}>
-        <thead><tr><th>ID</th><th>{lesson ? "Lesson" : "Item"}</th><th>{lesson ? "Category" : "Status"}</th><th>Owner</th><th>{kind === "deliverable" ? "Due" : "Date"}</th><th>Notes</th>{lesson && <th>Recommendation</th>}<th /></tr></thead>
+        <thead><tr><th>ID</th><th>{lesson ? "Lesson" : "Item"}</th><th>{lesson ? "Category" : "Status"}</th><th>Owner</th><th>{kind === "deliverable" ? "Due" : "Date"}</th><th>Notes</th>{lesson && <th>Recommendation</th>}<th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>
           {items.map((i) => (
             <tr key={i.code}>

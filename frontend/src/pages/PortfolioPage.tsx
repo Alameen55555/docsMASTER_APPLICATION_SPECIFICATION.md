@@ -140,15 +140,15 @@ export function PortfolioPage() {
                   ["Milestones due (30 days)", data.summary.milestonesDue], ["Milestones overdue", data.summary.milestonesOverdue],
                   ["Open risks", data.summary.openRisks], ["High or critical risks", data.summary.highRisks], ["Critical issues", data.summary.criticalIssues],
                   ["Overdue actions", data.summary.overdueActions], ["Behind schedule", data.summary.behindSchedule], ["Without a baseline", data.summary.projectsWithoutBaseline],
-                ] as [string, string | number][]).map(([l, v]) => <div key={l} className="card" role="group" aria-label={l}><h3>{l}</h3><p><strong>{v}</strong></p></div>)}
+                ] as [string, string | number][]).map(([l, v]) => <div key={l} className="card" role="group" aria-label={l}><h2>{l}</h2><p><strong>{v}</strong></p></div>)}
               </div>
               <div className="kanban">
                 <Bars title="Projects by status" data={data.summary.byStatus} />
                 <Bars title="Projects by health" data={data.summary.byHealth} colors={HEALTH_COLOR} />
               </div>
               <div className="kanban">
-                <div className="card"><h3>Project managers</h3><ul>{data.summary.managers.map((m) => <li key={m.name}>{m.name}: {m.projects} project(s)</li>)}</ul></div>
-                <div className="card"><h3>Resource assignments (tasks)</h3>{data.summary.resources.length ? <ul>{data.summary.resources.slice(0, 15).map((m) => <li key={m.name}>{m.name}: {m.tasks}</li>)}</ul> : <p>No tasks have assignees.</p>}</div>
+                <div className="card"><h2>Project managers</h2><ul>{data.summary.managers.map((m) => <li key={m.name}>{m.name}: {m.projects} project(s)</li>)}</ul></div>
+                <div className="card"><h2>Resource assignments (tasks)</h2>{data.summary.resources.length ? <ul>{data.summary.resources.slice(0, 15).map((m) => <li key={m.name}>{m.name}: {m.tasks}</li>)}</ul> : <p>No tasks have assignees.</p>}</div>
               </div>
               {data.summary.scheduleErrors > 0 && <p role="alert" className="error">{data.summary.scheduleErrors} project(s) have schedule errors; their schedule figures are zero or blank.</p>}
             </section>

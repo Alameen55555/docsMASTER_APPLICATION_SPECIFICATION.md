@@ -46,7 +46,7 @@ function Overview({ pid }: { pid: string }) {
       <div className="kanban">
         {Object.entries(data).map(([k, v]) => (
           <div key={k} className="card" role="group" aria-label={String(v.label)}>
-            <h3>{v.label}</h3>
+            <h2>{v.label}</h2>
             <ul>
               {Object.entries(v).filter(([f]) => f !== "label").map(([f, n]) => <li key={f}>{f.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase())}: {n}</li>)}
             </ul>
@@ -273,7 +273,7 @@ function Register({ def, pid, canWrite }: { def: KindDef; pid: string; canWrite:
             {def.priorityLabel && <th>{def.priorityLabel}</th>}
             {def.key === "risk" && <th>Severity</th>}
             {def.dateLabel && <th>{def.dateLabel}</th>}
-            <th />
+            <th><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>

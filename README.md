@@ -109,7 +109,15 @@ Migrations are append-only and live in `backend/src/db.ts` (`MIGRATIONS`), appli
 - Drafts use only the requesting project's records, require write access to create or review, and are stored with provider, requester, reviewer and audit events (record content is not logged). Every statement carries source record codes (statements citing unknown codes are dropped), missing data is listed, and a draft stays "Draft - not approved" until a person approves it. Drafts are never inserted into reports automatically.
 - UI: Reporting > AI drafts tab.
 
+## Phase 12: hardening and deployment preparation
+- Security headers, per-IP rate limiting (`RATE_LIMIT_PER_MIN`), `GET /api/ready`, validated runtime config, graceful shutdown.
+- Tests: authorization sweep over every API route, forged-credential checks, engine performance check, axe-core accessibility checks on six pages.
+- `.github/workflows/ci.yml` (build, test, `npm audit`; never deploys), `.env.example`.
+- Docs: [architecture](docs/ARCHITECTURE.md), [deployment](docs/DEPLOYMENT.md), [limitations and backlog](docs/BACKLOG.md).
+- Not production-ready without enterprise review; see the backlog for what is unverified.
+
 ## Known limitations
+- Phase 12: in-memory rate limiting, no real-DB/load/penetration testing, no manual accessibility audit, deployment unverified (see docs/BACKLOG.md).
 - Schedule grid (Phase 4) does not yet have: undo/redo, copy/paste, multi-select, column resize/freeze/hide, native Excel / Microsoft Project import/export (CSV only), administrator-defined custom fields, Gantt drag-editing, a task-assignment model (Assigned is free text), a task history viewer in the UI (API exists), or baseline version selection in the UI. Kanban moves set % complete to 0, 1 or 100 only; the Portfolio Timeline loads at most 50 projects. The engine's date conventions above are documented choices, not validated against any external scheduling tool. "Today" for overdue is the server date.
 - Entra sign-in has been tested only with locally signed test tokens (backend) and has not been exercised against a real tenant/app registration; the frontend MSAL flow is untested.
 - Tests run against `pg-mem`, not a real PostgreSQL instance; run the migrations against real PostgreSQL before relying on them.

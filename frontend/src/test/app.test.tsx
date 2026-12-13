@@ -5,6 +5,7 @@ import { App } from "../App";
 import { AuthProvider } from "../context/AuthContext";
 import { sanitize } from "../components/RichTextEditor";
 import { NAV_ITEMS } from "../nav";
+import axe from "axe-core";
 
 const user = { id: 1, email: "pm@example.invalid", displayName: "Jordan Lee", role: "Project Manager" };
 
@@ -420,5 +421,23 @@ describe("Initiation and Planning", () => {
     renderApp("/about");
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByLabelText("Choose replacement image")).not.toBeInTheDocument();
+  });
+});
+
+describe("accessibility (automated axe-core checks; contrast and manual WCAG 2.2 review are not covered)", () => {
+  beforeEach(() => {
+    mockApi(true);
+    sessionStorage.setItem("lipmp.devToken", "dev:pm@example.invalid");
+    localStorage.setItem("lipmp.selectedProject", "PRJ-001");
+  });
+  const cases: [string, string][] = [
+    ["/about", "Lumen Integrated Project Management Platform"], ["/pm-acronyms", "PM Acronyms"], ["/portfolio", "Portfolio"], ["/closure", "Closure"], ["/reporting", "Reporting"], ["/execution", "Execution"],
+  ];
+  it.each(cases)("%s has no detectable violations", async (path, title) => {
+    renderApp(path);
+    await screen.findByRole("heading", { level: 1, name: title });
+    await new Promise((r) => setTimeout(r, 100));
+    const res = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
+    expect(res.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 120)}`)).toEqual([]);
   });
 });

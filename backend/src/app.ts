@@ -10,6 +10,7 @@ import { registerReports } from "./reports.js";
 import { registerPortfolio } from "./portfolio.js";
 import { registerClosure } from "./closure.js";
 import { registerAcronyms } from "./acronyms.js";
+import { rateLimit, securityHeaders } from "./hardening.js";
 import { AI_DISABLED, registerAi, type AiConfig } from "./ai.js";
 import {
   accessFor, archiveProject, canCreate, createProject, getProject, listMembers, listProjects,
@@ -20,13 +21,25 @@ const wrap = (fn: (req: Request, res: Response) => Promise<unknown>): RequestHan
   fn(req, res).catch(next);
 };
 
-export function createApp(opts: { db: Db; auth: AuthConfig; corsOrigins?: string[]; ai?: AiConfig }) {
+export function createApp(opts: { db: Db; auth: AuthConfig; corsOrigins?: string[]; ai?: AiConfig; rateLimitPerMin?: number; trustProxy?: boolean }) {
   const { db } = opts;
   const app = express();
+  app.disable("x-powered-by");
+  if (opts.trustProxy) app.set("trust proxy", 1);
+  app.use(securityHeaders);
+  if (opts.rateLimitPerMin) app.use("/api", rateLimit({ max: opts.rateLimitPerMin, windowMs: 60_000 }));
   app.use(cors({ origin: opts.corsOrigins ?? ["http://localhost:5173"] }));
   app.use(express.json({ limit: "100kb" }));
 
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  app.get("/api/ready", wrap(async (_req, res) => {
+    try {
+      await db.query("SELECT 1");
+      res.json({ status: "ready" });
+    } catch {
+      res.status(503).json({ status: "unavailable" });
+    }
+  }));
   app.get("/api/auth/config", (_req, res) => res.json({ mode: opts.auth.mode }));
   app.get("/api/auth/dev-users", wrap(async (_req, res) => {
     if (opts.auth.mode !== "dev") return res.status(404).json({ error: "Not found" });
