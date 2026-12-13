@@ -25,6 +25,13 @@ const RISK_KIND = {
 };
 const RISK_ITEM = { no: 1, code: "R-001", kind: "risk", title: "Vendor delay", description: "", owner: "Sam", status: "Open", priority: null, date: "2020-01-01", fields: { probability: 4, impact: 3, response: "" }, severity: "High", severityScore: 12, overdue: true, archived: false };
 
+const ACRONYMS = {
+  canEdit: false, categories: ["Cost"], total: 2, reviewStatuses: [],
+  items: [
+    { id: 1, acronym: "EAC", fullTerm: "Estimate at Completion", definition: "Expected total cost.", category: "Cost", related: ["ETC"], referenceUrl: "https://example.invalid/eac", reviewStatus: "Seeded - needs review" },
+    { id: 2, acronym: "ETC", fullTerm: "Estimate to Complete", definition: "Cost to finish.", category: "Cost", related: [], referenceUrl: null, reviewStatus: "Reviewed" },
+  ],
+};
 const SUMMARY = {
   projects: 1, active: 1, byStatus: { Planning: 1 }, byHealth: { Green: 1 }, averageProgress: 10, milestonesDue: 2, milestonesOverdue: 1, openRisks: 3, highRisks: 1, openIssues: 0, criticalIssues: 0,
   overdueActions: 0, overdueTasks: 0, behindSchedule: 0, projectsWithoutBaseline: 1, scheduleErrors: 0, managers: [{ name: "Jordan Lee", projects: 1 }], resources: [],
@@ -69,6 +76,7 @@ function mockApi(signedIn: boolean) {
       if (url.endsWith("/schedule")) return ok(SCHEDULE);
       if (url === "/api/register-kinds") return ok([RISK_KIND]);
       if (url.startsWith("/api/portfolio")) return ok(PORTFOLIO);
+      if (url.startsWith("/api/acronyms")) return ok(ACRONYMS);
       if (url.endsWith("/closure")) return ok(CLOSURE);
       if (url.endsWith("/closure/benefits")) return ok(BENEFITS);
       if (url.endsWith("/closure/items") && init?.method === "POST") return { ok: true, status: 201, json: async () => ({}) };
@@ -121,10 +129,37 @@ describe("navigation (signed in)", () => {
     expect(NAV_ITEMS).toHaveLength(9);
   });
 
-  it("renders non-About routes as honest shells", async () => {
+  it("redirects unknown routes home", async () => {
+    renderApp("/no-such-page");
+    expect(await screen.findByRole("heading", { level: 1 })).not.toHaveTextContent("PM Acronyms");
+  });
+});
+
+describe("PM Acronyms", () => {
+  beforeEach(() => {
+    mockApi(true);
+    sessionStorage.setItem("lipmp.devToken", "dev:pm@example.invalid");
+  });
+
+  it("lists entries, flags review state, hides admin controls and secures links", async () => {
     renderApp("/pm-acronyms");
     expect(await screen.findByRole("heading", { level: 1, name: "PM Acronyms" })).toBeInTheDocument();
-    expect(screen.getByRole("note")).toHaveTextContent(/page shell only/i);
+    expect(await screen.findByText("Estimate at Completion")).toBeInTheDocument();
+    expect(screen.getByText("(Seeded - needs review)")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add term" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reference" })).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("sends the search to the API", async () => {
+    renderApp("/pm-acronyms");
+    await screen.findByText("Estimate at Completion");
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "cost" } });
+    await vi.waitFor(() => expect((fetch as unknown as { mock: { calls: string[][] } }).mock.calls.some((c) => c[0] === "/api/acronyms?q=cost")).toBe(true));
+  });
+
+  it("is linked from About", async () => {
+    renderApp("/about");
+    expect(await screen.findByRole("link", { name: "Browse PM Acronyms" })).toHaveAttribute("href", "/pm-acronyms");
   });
 });
 

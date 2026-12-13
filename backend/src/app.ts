@@ -9,6 +9,7 @@ import { registerRegisters } from "./registers.js";
 import { registerReports } from "./reports.js";
 import { registerPortfolio } from "./portfolio.js";
 import { registerClosure } from "./closure.js";
+import { registerAcronyms } from "./acronyms.js";
 import {
   accessFor, archiveProject, canCreate, createProject, getProject, listMembers, listProjects,
   parseCode, removeMember, setMember, updateProject, validatePatch, type MemberRole,
@@ -95,6 +96,7 @@ export function createApp(opts: { db: Db; auth: AuthConfig; corsOrigins?: string
   registerRegisters(app, db, withProject, wrap);
   registerReports(app, db, withProject, wrap);
   registerClosure(app, db, withProject, wrap);
+  registerAcronyms(app, db, wrap);
   registerPortfolio(app, db, wrap);
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     const status = (err as { status?: number }).status;

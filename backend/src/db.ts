@@ -1,3 +1,4 @@
+import { acronymSeedSql } from "./acronymSeed.js";
 export interface Db {
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
 }
@@ -331,6 +332,25 @@ export const MIGRATIONS: { id: string; sql: string[] }[] = [
             recorded_at TIMESTAMP NOT NULL DEFAULT now()
           )`,
           `CREATE UNIQUE INDEX idx_benefit_meas_date ON benefit_measurements (benefit_id, measured_on)`,
+        ],
+      },
+      {
+        id: "008_acronyms",
+        sql: [
+          `CREATE TABLE acronyms (
+            id SERIAL PRIMARY KEY,
+            acronym TEXT NOT NULL,
+            full_term TEXT NOT NULL,
+            definition TEXT NOT NULL,
+            category TEXT NOT NULL,
+            related TEXT NOT NULL DEFAULT '[]',
+            reference_url TEXT NOT NULL DEFAULT '',
+            review_status TEXT NOT NULL DEFAULT 'Seeded - needs review',
+            created_by INTEGER REFERENCES users(id),
+            updated_at TIMESTAMP NOT NULL DEFAULT now(),
+            archived_at TIMESTAMP
+          )`,
+          ...acronymSeedSql(),
         ],
       },
 ];
