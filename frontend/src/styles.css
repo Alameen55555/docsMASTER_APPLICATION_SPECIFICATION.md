@@ -177,3 +177,5 @@ section[aria-label$="attachments"] h2 { background: none; border: none; padding:
 .editor table { border-collapse: collapse; width: 100%; table-layout: fixed; }
 .editor th, .editor td { border: 1px solid #9fb1c7; padding: .3rem .5rem; min-width: 4rem; vertical-align: top; }
 .editor th { background: var(--lumen-navy); color: #fff; }
+
+.table-panel { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; flex-basis: 100%; }

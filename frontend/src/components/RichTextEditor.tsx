@@ -86,13 +86,13 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
       }, editor.isActive("link"))}
       {btn("Table", () => setSetup((s) => !s), setup)}
       {setup && (
+        <div className="table-panel" role="group" aria-label="Table options">
         <span className="table-setup" role="group" aria-label="Table size">
           <label>Rows <input type="number" min={1} max={50} value={rows} onChange={(e) => setRows(clamp(e.target.valueAsNumber, 50))} /></label>
           <label>Columns <input type="number" min={1} max={20} value={cols} onChange={(e) => setCols(clamp(e.target.valueAsNumber, 20))} /></label>
           <label><input type="checkbox" checked={header} onChange={(e) => setHeader(e.target.checked)} /> Header row</label>
-          <button type="button" onClick={() => { chain().insertTable({ rows, cols, withHeaderRow: header }).run(); setSetup(false); }}>Insert table</button>
+          <button type="button" onClick={() => { chain().insertTable({ rows, cols, withHeaderRow: header }).run(); }}>Insert table</button>
         </span>
-      )}
       <span className="table-tools" role="group" aria-label="Table tools" title={inTable ? undefined : "Click inside a table to use these"}>
         {btn("Add column", () => chain().addColumnAfter().run(), false, !inTable)}
         {btn("Add row", () => chain().addRowAfter().run(), false, !inTable)}
@@ -100,6 +100,8 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
         {btn("Delete row", () => chain().deleteRow().run(), false, !inTable)}
         {btn("Delete table", () => chain().deleteTable().run(), false, !inTable)}
       </span>
+        </div>
+      )}
     </div>
   );
 }
