@@ -1,3 +1,4 @@
+import { Attachments } from "../components/Attachments";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FormField, PageShell } from "../components/PageShell";
 import { RichTextEditor } from "../components/RichTextEditor";
@@ -332,6 +333,7 @@ export function ExecutionPage() {
       {tab === "Overview" && <Overview key={pid} pid={pid} />}
       {tab === "Milestones" && <Milestones key={pid} pid={pid} />}
       {current.kind && def && <Register key={`${pid}-${def.key}`} def={def} pid={pid} canWrite={canWrite} />}
+      <Attachments key={`${pid}-${tab}`} section={`execution:${tab.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`} label={`${tab} files`} />
     </PageShell>
   );
 }

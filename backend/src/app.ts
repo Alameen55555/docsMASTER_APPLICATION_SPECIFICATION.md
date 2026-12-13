@@ -6,6 +6,7 @@ import { listUsers } from "./users.js";
 import { registerPhase3 } from "./phase3.js";
 import { registerSchedule } from "./schedule.js";
 import { registerRegisters } from "./registers.js";
+import { registerFiles } from "./files.js";
 import { registerReports } from "./reports.js";
 import { registerPortfolio } from "./portfolio.js";
 import { registerClosure } from "./closure.js";
@@ -29,6 +30,7 @@ export function createApp(opts: { db: Db; auth: AuthConfig; corsOrigins?: string
   app.use(securityHeaders);
   if (opts.rateLimitPerMin) app.use("/api", rateLimit({ max: opts.rateLimitPerMin, windowMs: 60_000 }));
   app.use(cors({ origin: opts.corsOrigins ?? ["http://localhost:5173"] }));
+  app.post("/api/projects/:id/files", express.json({ limit: "3.2mb" }));
   app.use(express.json({ limit: "100kb" }));
 
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
@@ -108,6 +110,7 @@ export function createApp(opts: { db: Db; auth: AuthConfig; corsOrigins?: string
   registerPhase3(app, db, withProject, wrap);
   registerSchedule(app, db, withProject);
   registerRegisters(app, db, withProject, wrap);
+  registerFiles(app, db, withProject);
   registerReports(app, db, withProject, wrap);
   registerClosure(app, db, withProject, wrap);
   registerAcronyms(app, db, wrap);

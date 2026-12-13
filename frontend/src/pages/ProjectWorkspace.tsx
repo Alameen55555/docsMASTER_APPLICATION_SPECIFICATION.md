@@ -1,3 +1,4 @@
+import { Attachments } from "../components/Attachments";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { FormField, PageShell } from "../components/PageShell";
 import { RichTextEditor } from "../components/RichTextEditor";
@@ -369,6 +370,7 @@ export function ProjectWorkspace({ title, tabs }: { title: string; tabs: Tab[] }
         {tab.panel === "stakeholders" && <StakeholderPanel projectId={pid} canWrite={canWrite} />}
         {tab.panel === "authorization" && <AuthorizationPanel projectId={pid} canWrite={canWrite} />}
         {tab.panel === "baseline" && <BaselinePanel projectId={pid} canWrite={canWrite} />}
+        <Attachments key={`${pid}-${tab.label}`} section={`${title}:${tab.label}`.toLowerCase().replace(/[^a-z0-9]+/g, "_")} label={`${tab.label} files`} />
       </section>
     </PageShell>
   );

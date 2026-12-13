@@ -1,3 +1,4 @@
+import { Attachments } from "../components/Attachments";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AiDrafts } from "./AiDrafts";
 import { FormField, PageShell } from "../components/PageShell";
@@ -309,6 +310,7 @@ export function ReportingPage() {
       {tab === "Builder" && <Builder key={pid} pid={pid} canWrite={canWrite} onSaved={() => setNonce((n) => n + 1)} />}
       {tab === "Saved reports" && <SavedReports key={pid} pid={pid} canWrite={canWrite} nonce={nonce} reload={() => setNonce((n) => n + 1)} />}
       {tab === "AI drafts" && <AiDrafts key={pid} pid={pid} canWrite={canWrite} />}
+      <Attachments key={`${pid}-${tab}`} section={`reporting:${tab.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`} label={`${tab} files`} />
     </PageShell>
   );
 }

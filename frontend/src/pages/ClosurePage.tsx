@@ -1,3 +1,4 @@
+import { Attachments } from "../components/Attachments";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { FormField, PageShell } from "../components/PageShell";
@@ -258,6 +259,7 @@ export function ClosurePage() {
           {tab === "Benefits Realization" && <Benefits ctx={ctx} />}
         </>
       )}
+      <Attachments key={`${pid}-${tab}`} section={`closure:${String(tab).toLowerCase().replace(/[^a-z0-9]+/g, "_")}`} label={`${tab} files`} />
     </PageShell>
   );
 }

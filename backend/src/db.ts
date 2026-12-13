@@ -375,6 +375,23 @@ export const MIGRATIONS: { id: string; sql: string[] }[] = [
           `CREATE UNIQUE INDEX ai_drafts_no ON ai_drafts (project_id, draft_no)`,
         ],
       },
+      {
+        id: "010_project_files",
+        sql: [
+          `CREATE TABLE project_files (
+            id SERIAL PRIMARY KEY,
+            project_id INTEGER NOT NULL REFERENCES projects(id),
+            section TEXT NOT NULL,
+            name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            content TEXT NOT NULL,
+            uploaded_by INTEGER NOT NULL REFERENCES users(id),
+            at TIMESTAMP NOT NULL DEFAULT now(),
+            deleted_at TIMESTAMP
+          )`,
+          `CREATE INDEX idx_project_files_section ON project_files (project_id, section)`,
+        ],
+      },
 ];
 
 export async function migrate(db: Db) {

@@ -1,3 +1,4 @@
+import { Attachments } from "../components/Attachments";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageShell } from "../components/PageShell";
 import { api } from "../context/AuthContext";
@@ -336,6 +337,7 @@ export function SchedulePage() {
         </section>
       )}
       </>}
+      <Attachments section="schedule" label="Schedule files" />
     </PageShell>
   );
 }
