@@ -2,11 +2,18 @@
   "name": "lipmp",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["frontend", "backend"],
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
   "scripts": {
     "dev:frontend": "npm run dev -w frontend",
+    "demo": "concurrently -k -n api,ui \"npm run demo -w backend\" \"npm run dev -w frontend -- --open\"",
     "dev:backend": "npm run dev -w backend",
     "build": "npm run build -w backend && npm run build -w frontend",
     "test": "npm run test -w backend && npm run test -w frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
   }
 }

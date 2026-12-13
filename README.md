@@ -8,6 +8,14 @@ Status: **Phase 2 complete** (database, authentication, project foundation). Ful
 - `docs/` – specification
 
 ## Setup
+**Quickest way to see the app (no database needed):**
+```
+npm install
+npm run demo      # in-memory database with synthetic data; opens http://localhost:5173
+```
+Sign in as any listed synthetic user (e.g. Jordan Lee, Project Manager). Data resets when you stop it. This is for demonstration only.
+
+**Full setup:**
 Requires Node 20+ and a PostgreSQL database.
 ```
 npm install
