@@ -1,4 +1,5 @@
 import type { Db } from "./db.js";
+import { sanitizeRich } from "./sanitize.js";
 import type { User } from "./users.js";
 
 export interface Project {
@@ -9,6 +10,16 @@ export interface Project {
   status: string;
   health: string;
   progress: number;
+  sponsor: string | null;
+  priority: string | null;
+  startDate: string | null;
+  targetDate: string | null;
+  programName: string | null;
+  portfolioName: string | null;
+  description: string | null;
+  justification: string | null;
+  objectives: string | null;
+  scope: string | null;
 }
 
 export type MemberRole = "Manager" | "Contributor" | "Reader";
@@ -23,6 +34,16 @@ interface Row {
   health: string;
   progress: number;
   manager: string | null;
+  sponsor: string | null;
+  priority: string | null;
+  start_date: string | null;
+  target_date: string | null;
+  program_name: string | null;
+  portfolio_name: string | null;
+  description: string | null;
+  justification: string | null;
+  objectives: string | null;
+  scope: string | null;
 }
 
 export const toCode = (n: number) => `PRJ-${String(n).padStart(3, "0")}`;
@@ -38,9 +59,19 @@ const toProject = (r: Row): Project => ({
   status: r.status,
   health: r.health,
   progress: r.progress,
+  sponsor: r.sponsor,
+  priority: r.priority,
+  startDate: r.start_date,
+  targetDate: r.target_date,
+  programName: r.program_name,
+  portfolioName: r.portfolio_name,
+  description: r.description,
+  justification: r.justification,
+  objectives: r.objectives,
+  scope: r.scope,
 });
 
-const isAdmin = (u: User) => ADMINS.includes(u.role);
+export const isAdmin = (u: User) => ADMINS.includes(u.role);
 export const canCreate = (u: User) => CREATORS.includes(u.role);
 
 async function memberRole(db: Db, projectId: number, userId: number): Promise<MemberRole | null> {
@@ -64,7 +95,8 @@ export async function accessFor(db: Db, user: User, projectId: number): Promise<
   return "read";
 }
 
-const SELECT = `SELECT p.id, p.name, p.customer, p.status, p.health, p.progress, m.display_name AS manager
+const SELECT = `SELECT p.id, p.name, p.customer, p.status, p.health, p.progress, m.display_name AS manager,
+  p.sponsor, p.priority, p.start_date, p.target_date, p.program_name, p.portfolio_name, p.description, p.justification, p.objectives, p.scope
   FROM projects p LEFT JOIN users m ON m.id = p.manager_id`;
 
 export async function listProjects(db: Db, user: User, q: string): Promise<Project[]> {
@@ -105,15 +137,64 @@ export interface ProjectPatch {
   status?: string;
   health?: string;
   progress?: number;
+  sponsor?: string | null;
+  priority?: string | null;
+  start_date?: string | null;
+  target_date?: string | null;
+  program_name?: string | null;
+  portfolio_name?: string | null;
+  description?: string | null;
+  justification?: string | null;
+  objectives?: string | null;
+  scope?: string | null;
 }
 
 export const STATUSES = ["Initiation", "Planning", "Execution", "Closure", "On Hold", "Closed"];
 export const HEALTHS = ["Green", "Yellow", "Red"];
+export const PRIORITIES = ["Low", "Medium", "High", "Critical"];
+
+const TEXT_FIELDS: [string, keyof ProjectPatch, number][] = [
+  ["sponsor", "sponsor", 200],
+  ["programName", "program_name", 200],
+  ["portfolioName", "portfolio_name", 200],
+];
+const RICH_FIELDS: [string, keyof ProjectPatch][] = [
+  ["description", "description"],
+  ["justification", "justification"],
+  ["objectives", "objectives"],
+  ["scope", "scope"],
+];
+const DATE_FIELDS: [string, keyof ProjectPatch][] = [
+  ["startDate", "start_date"],
+  ["targetDate", "target_date"],
+];
+const validDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
 export function validatePatch(b: unknown): { ok: true; patch: ProjectPatch } | { ok: false; error: string } {
   if (typeof b !== "object" || b === null) return { ok: false, error: "Invalid body" };
   const o = b as Record<string, unknown>;
   const patch: ProjectPatch = {};
+  const p = patch as Record<string, unknown>;
+  for (const [k, col, max] of TEXT_FIELDS) {
+    if (o[k] === undefined) continue;
+    if (o[k] !== null && (typeof o[k] !== "string" || (o[k] as string).length > max)) return { ok: false, error: `${k} must be text up to ${max} characters` };
+    p[col] = o[k] === null || !(o[k] as string).trim() ? null : (o[k] as string).trim();
+  }
+  for (const [k, col] of RICH_FIELDS) {
+    if (o[k] === undefined) continue;
+    if (o[k] !== null && (typeof o[k] !== "string" || (o[k] as string).length > 200000)) return { ok: false, error: `${k} is invalid or too long` };
+    p[col] = o[k] === null ? null : sanitizeRich(o[k] as string);
+  }
+  for (const [k, col] of DATE_FIELDS) {
+    if (o[k] === undefined) continue;
+    if (o[k] !== null && o[k] !== "" && (typeof o[k] !== "string" || !validDate(o[k] as string))) return { ok: false, error: `${k} must be YYYY-MM-DD` };
+    p[col] = o[k] ? o[k] : null;
+  }
+  if (o.priority !== undefined) {
+    if (o.priority !== null && (typeof o.priority !== "string" || !PRIORITIES.includes(o.priority))) return { ok: false, error: "invalid priority" };
+    patch.priority = (o.priority as string | null) ?? null;
+  }
+  if (patch.start_date && patch.target_date && patch.target_date < patch.start_date) return { ok: false, error: "targetDate must not be before startDate" };
   if (o.name !== undefined) {
     if (typeof o.name !== "string" || !o.name.trim() || o.name.length > 200) return { ok: false, error: "name must be 1-200 characters" };
     patch.name = o.name.trim();

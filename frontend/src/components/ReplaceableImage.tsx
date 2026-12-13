@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { api, useAuth } from "../context/AuthContext";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = ["image/png", "image/jpeg", "image/webp"];
+const ADMIN_ROLES = ["System Administrator", "Portfolio Administrator"];
 
 const DEFAULT_SVG =
   "data:image/svg+xml;utf8," +
@@ -10,36 +12,86 @@ const DEFAULT_SVG =
   );
 
 export function ReplaceableImage() {
-  const [src, setSrc] = useState<string | null>(DEFAULT_SVG);
+  const { user } = useAuth();
+  const isAdmin = !!user && ADMIN_ROLES.includes(user.role);
+  const [state, setState] = useState<"default" | "custom" | "removed">("default");
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ file: File; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Phase 1: no backend persistence or role check yet; controls are local-only previews.
-  const [isAdminPreview] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const meta = await (await api("/api/about/image/meta")).json();
+      const s = meta?.state === "custom" || meta?.state === "removed" ? meta.state : "default";
+      setState(s);
+      if (s === "custom") {
+        const r = await api("/api/about/image");
+        if (r.ok) setBlobUrl(URL.createObjectURL(await r.blob()));
+      } else {
+        setBlobUrl(null);
+      }
+    } catch {
+      setState("default");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const onFile = (f: File | undefined) => {
     if (!f) return;
     if (!TYPES.includes(f.type)) return setError("Only PNG, JPEG or WebP images are allowed.");
     if (f.size > MAX_BYTES) return setError("Image must be 5 MB or smaller.");
     setError(null);
-    setSrc(URL.createObjectURL(f));
+    setPending({ file: f, url: URL.createObjectURL(f) });
   };
 
+  const save = async () => {
+    if (!pending) return;
+    setBusy(true);
+    const r = await api("/api/about/image", { method: "PUT", body: pending.file, headers: { "Content-Type": pending.file.type } });
+    setBusy(false);
+    if (!r.ok) return setError((await r.json().catch(() => ({}))).error ?? "Upload failed");
+    setPending(null);
+    setError(null);
+    await load();
+  };
+
+  const reset = async (mode: "restore" | "remove") => {
+    setBusy(true);
+    const r = await api(`/api/about/image?mode=${mode}`, { method: "DELETE" });
+    setBusy(false);
+    if (!r.ok) return setError((await r.json().catch(() => ({}))).error ?? "Request failed");
+    setError(null);
+    await load();
+  };
+
+  const shown = pending?.url ?? (state === "custom" ? blobUrl : state === "default" ? DEFAULT_SVG : null);
   return (
     <figure>
-      {src ? (
-        <img src={src} alt="Placeholder image area for a collaborative team photograph; replace with an approved image." style={{ maxWidth: "100%" }} />
+      {shown ? (
+        <img src={shown} alt="Featured photograph for the platform" style={{ maxWidth: "100%" }} />
       ) : (
         <div className="notice">Image removed.</div>
       )}
-      <figcaption>
-        AI-generated or temporary placeholder. Any people shown are fictional and are not real employees.
-      </figcaption>
-      {isAdminPreview && (
+      {state !== "custom" && (
+        <figcaption>AI-generated or temporary placeholder. Any people shown are fictional and are not real employees.</figcaption>
+      )}
+      {isAdmin && (
         <div className="admin-controls">
-          <label htmlFor="img-upload">Upload replacement (preview only)</label>
+          <label htmlFor="img-upload">Choose replacement image</label>
           <input id="img-upload" type="file" accept={TYPES.join(",")} onChange={(e) => onFile(e.target.files?.[0])} />
-          <button type="button" onClick={() => setSrc(DEFAULT_SVG)}>Restore default</button>
-          <button type="button" onClick={() => setSrc(null)}>Remove</button>
-          <small>Changes are not saved yet; server-side persistence and admin permissions arrive in Phase 2/3.</small>
+          {pending && (
+            <>
+              <button type="button" disabled={busy} onClick={save}>Save image</button>
+              <button type="button" onClick={() => setPending(null)}>Cancel preview</button>
+            </>
+          )}
+          <button type="button" disabled={busy} onClick={() => reset("restore")}>Restore default</button>
+          <button type="button" disabled={busy} onClick={() => reset("remove")}>Remove image</button>
+          <small>PNG, JPEG or WebP up to 5 MB. Changes apply to all users once saved.</small>
         </div>
       )}
       {error && <p role="alert" className="error">{error}</p>}

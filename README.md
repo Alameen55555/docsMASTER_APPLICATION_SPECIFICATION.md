@@ -44,11 +44,23 @@ Migrations are append-only and live in `backend/src/db.ts` (`MIGRATIONS`), appli
 ## API (all `/api` routes except health and auth config require a bearer token)
 `GET /api/health`, `GET /api/auth/config`, `GET /api/me`, `GET|POST /api/projects`, `GET|PATCH|DELETE /api/projects/:id`, `GET /api/projects/:id/members`, `PUT|DELETE /api/projects/:id/members/:userId`.
 
+### Phase 3 additions
+- About: `GET|PUT /api/about` (PUT admin only), `GET /api/about/image/meta`, `GET|PUT /api/about/image` (PUT admin only; raw PNG/JPEG/WebP body, max 5 MB, validated by file signature), `DELETE /api/about/image?mode=restore|remove` (admin only).
+- Templates: `GET /api/templates`, `PUT /api/templates/:key` (admin only). Default charter and kickoff templates are built in.
+- Project sections: `GET /api/projects/:id/sections`, `PUT /api/projects/:id/sections/:key` (HTML sanitized server-side; send `version` for optimistic concurrency, 409 on conflict), `GET /api/projects/:id/access`.
+  Keys: `intake, sir_intake, charter, kickoff, initial_risks, scope, wbs, schedule_planning, resource_planning, risk_plan, comms_plan, quality, change_plan`.
+- `PATCH /api/projects/:id` also accepts `sponsor, priority, startDate, targetDate, programName, portfolioName, description, justification, objectives, scope`.
+- Stakeholders: `GET|POST /api/projects/:id/stakeholders`, `PATCH|DELETE .../:sid` (delete archives).
+- Authorization: `GET|POST /api/projects/:id/authorization` (append-only status history; not an e-signature).
+- Baselines: `GET|POST /api/projects/:id/baselines`, `GET .../:version`. Baselines are immutable (no update or delete routes).
+
 ## Known limitations
 - Entra sign-in has been tested only with locally signed test tokens (backend) and has not been exercised against a real tenant/app registration; the frontend MSAL flow is untested.
 - Tests run against `pg-mem`, not a real PostgreSQL instance; run the migrations against real PostgreSQL before relying on them.
 - No UI yet for administrators to change global roles or manage members (API exists for members; role changes require database access).
 - Program Manager scoping to programs is not implemented; access is membership-based.
-- About image upload/restore/remove remains a local preview with no server persistence (Phase 3).
-- Rich-text editor uses deprecated `execCommand` plus DOMPurify; evaluate Tiptap/Lexical before Phase 3 uses it for stored content. No autosave yet.
-- Default About image is a labeled placeholder.
+- WBS and Schedule Planning are narrative rich-text sections until the schedule engine (Phase 4); Initial Risks is a rich-text section until the Risks register (Phase 6). Baselines snapshot project information, narrative sections and stakeholders only (`schedule: null`).
+- Program and portfolio on a project are free text until the hierarchy module exists.
+- Rich-text editing (Tiptap) has been unit-tested only lightly in jsdom; browser behavior of toolbar actions has not been verified in an automated browser test. Autosave is 1.5 s after the last edit; a conflicting save asks the user to reload.
+- Editors are not collaborative in real time; concurrent edits are detected, not merged.
+- Default About image is a labeled placeholder; uploaded images are stored in the database as base64.

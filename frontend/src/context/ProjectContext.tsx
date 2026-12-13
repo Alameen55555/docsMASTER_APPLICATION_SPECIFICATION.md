@@ -10,7 +10,19 @@ export interface Project {
   status: string;
   health: string;
   progress: number;
+  sponsor?: string | null;
+  priority?: string | null;
+  startDate?: string | null;
+  targetDate?: string | null;
+  programName?: string | null;
+  portfolioName?: string | null;
+  description?: string | null;
+  justification?: string | null;
+  objectives?: string | null;
+  scope?: string | null;
 }
+
+export type ProjectPatch = Partial<Omit<Project, "id" | "manager">>;
 
 interface Ctx {
   projects: Project[];
@@ -19,7 +31,7 @@ interface Ctx {
   search: (q: string) => Promise<void>;
   select: (id: string) => void;
   create: (name: string) => Promise<void>;
-  update: (id: string, patch: Partial<Pick<Project, "status" | "health" | "progress">>) => Promise<void>;
+  update: (id: string, patch: ProjectPatch) => Promise<boolean>;
   archive: (id: string) => Promise<void>;
   error: string | null;
 }
@@ -68,14 +80,15 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     select(p.id);
   };
 
-  const update = async (id: string, patch: Partial<Pick<Project, "status" | "health" | "progress">>) => {
+  const update = async (id: string, patch: ProjectPatch) => {
     const r = await api(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
     if (!r.ok) {
       setError((await r.json()).error ?? "Update failed");
-      return;
+      return false;
     }
     setError(null);
     await search("");
+    return true;
   };
 
   const archive = async (id: string) => {

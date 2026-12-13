@@ -73,6 +73,74 @@ export const MIGRATIONS: { id: string; sql: string[] }[] = [
       `CREATE INDEX idx_audit_entity ON audit_events (entity_type, entity_id)`,
     ],
   },
+  {
+    id: "002_initiation_planning",
+    sql: [
+      `ALTER TABLE projects ADD COLUMN sponsor TEXT`,
+      `ALTER TABLE projects ADD COLUMN priority TEXT`,
+      `ALTER TABLE projects ADD COLUMN start_date TEXT`,
+      `ALTER TABLE projects ADD COLUMN target_date TEXT`,
+      `ALTER TABLE projects ADD COLUMN program_name TEXT`,
+      `ALTER TABLE projects ADD COLUMN portfolio_name TEXT`,
+      `ALTER TABLE projects ADD COLUMN description TEXT`,
+      `ALTER TABLE projects ADD COLUMN justification TEXT`,
+      `ALTER TABLE projects ADD COLUMN objectives TEXT`,
+      `ALTER TABLE projects ADD COLUMN scope TEXT`,
+      `CREATE TABLE application_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TIMESTAMP)`,
+      `CREATE TABLE about_page_assets (
+        asset_key TEXT PRIMARY KEY,
+        state TEXT NOT NULL,
+        content_type TEXT,
+        data_base64 TEXT,
+        updated_by INTEGER REFERENCES users(id),
+        updated_at TIMESTAMP
+      )`,
+      `CREATE TABLE section_templates (section_key TEXT PRIMARY KEY, content TEXT NOT NULL, updated_at TIMESTAMP)`,
+      `CREATE TABLE project_sections (
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        section_key TEXT NOT NULL,
+        content TEXT NOT NULL DEFAULT '',
+        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        version INTEGER NOT NULL DEFAULT 1,
+        updated_by INTEGER REFERENCES users(id),
+        updated_at TIMESTAMP,
+        PRIMARY KEY (project_id, section_key)
+      )`,
+      `CREATE TABLE stakeholders (
+        id SERIAL PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        name TEXT NOT NULL,
+        role TEXT NOT NULL,
+        organization TEXT,
+        email TEXT,
+        influence TEXT,
+        notes TEXT,
+        created_at TIMESTAMP NOT NULL DEFAULT now(),
+        archived_at TIMESTAMP
+      )`,
+      `CREATE TABLE authorization_records (
+        id SERIAL PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        status TEXT NOT NULL,
+        note TEXT,
+        decided_by INTEGER REFERENCES users(id),
+        decided_at TIMESTAMP NOT NULL DEFAULT now()
+      )`,
+      `CREATE TABLE project_baselines (
+        id SERIAL PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        version INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT,
+        approved_by INTEGER REFERENCES users(id),
+        approved_at TIMESTAMP NOT NULL DEFAULT now(),
+        snapshot TEXT NOT NULL,
+        UNIQUE (project_id, version)
+      )`,
+      `CREATE INDEX idx_stakeholders_project ON stakeholders (project_id)`,
+      `CREATE INDEX idx_auth_records_project ON authorization_records (project_id)`,
+    ],
+  },
 ];
 
 export async function migrate(db: Db) {

@@ -1,4 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect } from "react";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { Color, FontFamily, TextStyle } from "@tiptap/extension-text-style";
+import Highlight from "@tiptap/extension-highlight";
+import TextAlign from "@tiptap/extension-text-align";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import DOMPurify from "dompurify";
 
 interface Props {
@@ -8,112 +14,110 @@ interface Props {
   readOnly?: boolean;
 }
 
-const COMMANDS: { cmd: string; label: string; arg?: string }[] = [
-  { cmd: "bold", label: "Bold" },
-  { cmd: "italic", label: "Italic" },
-  { cmd: "underline", label: "Underline" },
-  { cmd: "strikeThrough", label: "Strikethrough" },
-  { cmd: "insertUnorderedList", label: "Bulleted list" },
-  { cmd: "insertOrderedList", label: "Numbered list" },
-  { cmd: "indent", label: "Indent" },
-  { cmd: "outdent", label: "Outdent" },
-  { cmd: "justifyLeft", label: "Align left" },
-  { cmd: "justifyCenter", label: "Align center" },
-  { cmd: "justifyRight", label: "Align right" },
-  { cmd: "justifyFull", label: "Justify" },
-  { cmd: "undo", label: "Undo" },
-  { cmd: "redo", label: "Redo" },
-  { cmd: "removeFormat", label: "Clear formatting" },
-];
-
 export function sanitize(html: string) {
   return DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
 }
 
-export function RichTextEditor({ label, value, onChange, readOnly = false }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [dirty, setDirty] = useState(false);
-  const id = `rte-${label.replace(/\W+/g, "-").toLowerCase()}`;
+const FONTS = ["Arial", "Times New Roman", "Courier New", "Georgia", "Verdana"];
 
-  const exec = (cmd: string, arg?: string) => {
-    ref.current?.focus();
-    document.execCommand(cmd, false, arg);
-  };
+function Toolbar({ editor, label }: { editor: Editor; label: string }) {
+  const btn = (title: string, action: () => void, active = false) => (
+    <button key={title} type="button" title={title} aria-label={title} aria-pressed={active} onClick={action}>
+      {title}
+    </button>
+  );
+  const chain = () => editor.chain().focus();
+  return (
+    <div role="toolbar" aria-label={`${label} formatting`} className="toolbar">
+      <select
+        aria-label="Paragraph style"
+        value={[1, 2, 3].find((l) => editor.isActive("heading", { level: l })) ?? 0}
+        onChange={(e) => {
+          const l = Number(e.target.value);
+          if (l === 0) chain().setParagraph().run();
+          else chain().toggleHeading({ level: l as 1 | 2 | 3 }).run();
+        }}
+      >
+        <option value={0}>Paragraph</option>
+        <option value={1}>Heading 1</option>
+        <option value={2}>Heading 2</option>
+        <option value={3}>Heading 3</option>
+      </select>
+      <select
+        aria-label="Font family"
+        defaultValue=""
+        onChange={(e) => (e.target.value ? chain().setFontFamily(e.target.value).run() : chain().unsetFontFamily().run())}
+      >
+        <option value="">Default font</option>
+        {FONTS.map((f) => <option key={f}>{f}</option>)}
+      </select>
+      {btn("Bold", () => chain().toggleBold().run(), editor.isActive("bold"))}
+      {btn("Italic", () => chain().toggleItalic().run(), editor.isActive("italic"))}
+      {btn("Underline", () => chain().toggleUnderline().run(), editor.isActive("underline"))}
+      {btn("Strikethrough", () => chain().toggleStrike().run(), editor.isActive("strike"))}
+      {btn("Bulleted list", () => chain().toggleBulletList().run(), editor.isActive("bulletList"))}
+      {btn("Numbered list", () => chain().toggleOrderedList().run(), editor.isActive("orderedList"))}
+      {btn("Indent", () => chain().sinkListItem("listItem").run())}
+      {btn("Outdent", () => chain().liftListItem("listItem").run())}
+      {btn("Align left", () => chain().setTextAlign("left").run())}
+      {btn("Align center", () => chain().setTextAlign("center").run())}
+      {btn("Align right", () => chain().setTextAlign("right").run())}
+      {btn("Justify", () => chain().setTextAlign("justify").run())}
+      {btn("Undo", () => chain().undo().run())}
+      {btn("Redo", () => chain().redo().run())}
+      {btn("Clear formatting", () => chain().unsetAllMarks().clearNodes().run())}
+      <label>
+        Font color <input type="color" onChange={(e) => chain().setColor(e.target.value).run()} />
+      </label>
+      <label>
+        Highlight <input type="color" onChange={(e) => chain().setHighlight({ color: e.target.value }).run()} />
+      </label>
+      {btn("Link", () => {
+        const url = window.prompt("Link URL (https://...)");
+        if (url === null) return;
+        if (url === "") chain().unsetLink().run();
+        else if (/^(https?:|mailto:)/i.test(url)) chain().setLink({ href: url }).run();
+      }, editor.isActive("link"))}
+      {btn("Table", () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}
+    </div>
+  );
+}
+
+export function RichTextEditor({ label, value, onChange, readOnly = false }: Props) {
+  const id = `rte-${label.replace(/\W+/g, "-").toLowerCase()}`;
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({ link: { openOnClick: false, autolink: false, protocols: ["http", "https", "mailto"] } }),
+      TextStyle,
+      Color,
+      FontFamily,
+      Highlight.configure({ multicolor: true }),
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
+      Table,
+      TableRow,
+      TableHeader,
+      TableCell,
+    ],
+    content: sanitize(value),
+    editable: !readOnly,
+    editorProps: { attributes: { id, role: "textbox", "aria-multiline": "true", "aria-label": label, class: "editor" } },
+    onUpdate: ({ editor: e }) => onChange?.(e.getHTML()),
+  });
+
+  useEffect(() => {
+    editor?.setEditable(!readOnly);
+  }, [editor, readOnly]);
+
+  // Sync externally supplied content (template applied, conflict reload) without echoing it back.
+  useEffect(() => {
+    if (editor && value !== editor.getHTML()) editor.commands.setContent(sanitize(value), { emitUpdate: false });
+  }, [editor, value]);
 
   return (
     <div className="rte">
-      <label id={`${id}-label`}>{label}</label>
-      {!readOnly && (
-        <div role="toolbar" aria-label={`${label} formatting`} className="toolbar">
-          <select aria-label="Paragraph style" onChange={(e) => exec("formatBlock", e.target.value)} defaultValue="P">
-            <option value="P">Paragraph</option>
-            <option value="H1">Heading 1</option>
-            <option value="H2">Heading 2</option>
-            <option value="H3">Heading 3</option>
-          </select>
-          <select aria-label="Font family" onChange={(e) => exec("fontName", e.target.value)} defaultValue="Arial">
-            <option>Arial</option>
-            <option>Times New Roman</option>
-            <option>Courier New</option>
-          </select>
-          <select aria-label="Font size" onChange={(e) => exec("fontSize", e.target.value)} defaultValue="3">
-            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-              <option key={n} value={n}>{`Size ${n}`}</option>
-            ))}
-          </select>
-          {COMMANDS.map((c) => (
-            <button key={c.cmd} type="button" title={c.label} aria-label={c.label} onClick={() => exec(c.cmd, c.arg)}>
-              {c.label}
-            </button>
-          ))}
-          <label>
-            Font color <input type="color" onChange={(e) => exec("foreColor", e.target.value)} />
-          </label>
-          <label>
-            Highlight <input type="color" onChange={(e) => exec("hiliteColor", e.target.value)} />
-          </label>
-          <button
-            type="button"
-            title="Insert link"
-            onClick={() => {
-              const url = window.prompt("Link URL (https://...)");
-              if (url && /^(https?:|mailto:)/i.test(url)) exec("createLink", url);
-            }}
-          >
-            Link
-          </button>
-          <button
-            type="button"
-            title="Insert table"
-            onClick={() =>
-              exec("insertHTML", "<table border='1'><tbody><tr><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table><p></p>")
-            }
-          >
-            Table
-          </button>
-        </div>
-      )}
-      <div
-        ref={ref}
-        id={id}
-        role="textbox"
-        aria-multiline="true"
-        aria-labelledby={`${id}-label`}
-        aria-readonly={readOnly}
-        contentEditable={!readOnly}
-        suppressContentEditableWarning
-        spellCheck
-        className="editor"
-        dangerouslySetInnerHTML={{ __html: sanitize(value) }}
-        onInput={() => setDirty(true)}
-        onBlur={() => {
-          if (ref.current && onChange) {
-            onChange(sanitize(ref.current.innerHTML));
-            setDirty(false);
-          }
-        }}
-      />
-      {dirty && <small role="status">Unsaved changes (saved when the editor loses focus)</small>}
+      <label htmlFor={id}>{label}</label>
+      {editor && !readOnly && <Toolbar editor={editor} label={label} />}
+      <EditorContent editor={editor} />
     </div>
   );
 }

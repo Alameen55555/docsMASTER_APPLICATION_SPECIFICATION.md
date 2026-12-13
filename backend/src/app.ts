@@ -3,18 +3,11 @@ import cors from "cors";
 import type { Db } from "./db.js";
 import { requireAuth, type AuthConfig } from "./auth.js";
 import { listUsers } from "./users.js";
+import { registerPhase3 } from "./phase3.js";
 import {
   accessFor, archiveProject, canCreate, createProject, getProject, listMembers, listProjects,
   parseCode, removeMember, setMember, updateProject, validatePatch, type MemberRole,
 } from "./projects.js";
-
-const aboutInfo = {
-  version: "0.2.0",
-  releaseDate: "2026-12-12",
-  owner: "Lumen Public Sector PMO (placeholder)",
-  supportContact: "support@example.invalid",
-  updatedDate: "2026-12-12",
-};
 
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>): RequestHandler => (req, res, next) => {
   fn(req, res).catch(next);
@@ -36,7 +29,6 @@ export function createApp(opts: { db: Db; auth: AuthConfig; corsOrigins?: string
   app.use("/api", requireAuth(db, opts.auth));
 
   app.get("/api/me", (req, res) => res.json(req.user));
-  app.get("/api/about", (_req, res) => res.json(aboutInfo));
 
   app.get("/api/projects", wrap(async (req, res) => {
     res.json(await listProjects(db, req.user!, String(req.query.q ?? "")));
@@ -93,7 +85,11 @@ export function createApp(opts: { db: Db; auth: AuthConfig; corsOrigins?: string
     res.status(204).end();
   }));
 
+  registerPhase3(app, db, withProject, wrap);
+
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const status = (err as { status?: number }).status;
+    if (status === 413) return res.status(413).json({ error: "Payload too large" });
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
   });

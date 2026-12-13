@@ -23,3 +23,9 @@ main { flex: 1; padding: 1rem 1.5rem; max-width: 70rem; }
 .grid { display: grid; grid-template-columns: 12rem 1fr; gap: .25rem 1rem; }
 .field { display: grid; gap: .25rem; margin-bottom: .75rem; max-width: 24rem; }
 @media (max-width: 700px) { .body { flex-direction: column; } .nav { width: auto; } }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.editor { border: 1px solid #889; min-height: 8rem; padding: .5rem; }
+.editor:focus-visible { outline: 3px solid #1a5fb4; }
+.editor table { border-collapse: collapse; }
+.editor td, .editor th { border: 1px solid #889; padding: .25rem; }
