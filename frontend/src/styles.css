@@ -63,3 +63,34 @@ table.grid td:nth-child(3), table.grid th:nth-child(3) { min-width: 18rem; }
 .pt-track { position: relative; height: 1rem; background: #eee; }
 .pt-bar { position: absolute; top: 0; bottom: 0; background: #1565c0; }
 .pt-dates { font-size: .8rem; color: #555; }
+/* Split grid + Gantt */
+.split { display: flex; align-items: stretch; height: 30rem; border: 1px solid #b8c0cc; border-radius: 4px; background: #fff; }
+.split-left, .split-right { overflow: auto; position: relative; }
+.split-left { flex: none; max-width: 80%; }
+.split-right { flex: 1; min-width: 0; }
+.splitter { flex: none; width: 6px; cursor: col-resize; background: #d5dbe5; }
+.splitter:hover { background: #1f6feb; }
+table.split-grid { display: table; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: .85rem; }
+.split-grid th, .split-grid td { height: 30px; padding: 0 .4rem; border-right: 1px solid #e1e6ee; border-bottom: 1px solid #e1e6ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #fff; box-sizing: border-box; }
+.split-grid thead th { position: sticky; top: 0; z-index: 3; height: 44px; background: #1f3a5f; color: #fff; text-align: left; font-weight: 600; }
+.split-grid .sticky { position: sticky; z-index: 2; }
+.split-grid thead th.sticky { z-index: 4; }
+.split-grid tr.even td { background: #f7f9fc; }
+.split-grid tr.summary td { font-weight: 700; background: #eaeff7; }
+.split-grid tr.summary input { font-weight: 700; }
+.split-grid tr.sel td { background: #dbeafe; }
+.split-grid tr.crit td:first-child { box-shadow: inset 3px 0 0 #c62828; }
+.split-grid tr:hover td { background: #eef4fd; }
+.split-grid input { font: inherit; width: 100%; box-sizing: border-box; height: 24px; padding: 0 .25rem; border: 1px solid transparent; background: transparent; border-radius: 2px; }
+.split-grid input:hover { border-color: #aab4c3; background: #fff; }
+.split-grid input:focus { border-color: #1f6feb; background: #fff; outline: 2px solid #9ec1ff; }
+.split-grid td.name input { width: calc(100% - 1.3rem); }
+.split-grid .twisty { display: inline-block; width: 1.2rem; }
+.split-grid .twisty button { border: none; background: none; cursor: pointer; padding: 0; width: 1.2rem; }
+.col-resizer { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; }
+.col-resizer:hover { background: rgba(255,255,255,.5); }
+.split-grid th { position: sticky; }
+.gantt-head { position: sticky; top: 0; z-index: 3; display: block; }
+.split-right svg { display: block; }
+.split-help { font-size: .85rem; color: #445; margin: .25rem 0 .5rem; }
+.split-legend i { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; margin: 0 .25rem 0 .75rem; vertical-align: middle; }

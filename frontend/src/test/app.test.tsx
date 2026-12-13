@@ -232,6 +232,7 @@ describe("Project Schedule grid", () => {
 
   it("renders computed schedule, health and highlights critical tasks", async () => {
     renderApp("/project-schedule");
+    fireEvent.click(await screen.findByRole("tab", { name: "Grid" }));
     const grid = await screen.findByRole("table", { name: "Schedule grid" });
     expect(within(grid).getByLabelText("Name of task 2")).toHaveValue("Build");
     expect(within(grid).getByText("2027-01-08", { selector: "td" })).toBeInTheDocument();
@@ -243,6 +244,7 @@ describe("Project Schedule grid", () => {
 
   it("filters by search and sends edits to the API", async () => {
     renderApp("/project-schedule");
+    fireEvent.click(await screen.findByRole("tab", { name: "Grid" }));
     const grid = await screen.findByRole("table", { name: "Schedule grid" });
     fireEvent.change(screen.getByLabelText("Search tasks"), { target: { value: "build" } });
     expect(within(grid).queryByLabelText("Name of task 1")).not.toBeInTheDocument();
@@ -262,8 +264,8 @@ describe("Project Schedule views", () => {
   });
   const openTab = async (name: string) => {
     renderApp("/project-schedule");
-    await screen.findByRole("table", { name: "Schedule grid" });
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Grid", "Gantt", "Calendar", "Milestone", "Kanban", "Critical Path", "Portfolio Timeline"]);
+    await screen.findByRole("table", { name: "Schedule grid and Gantt: task table" });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Grid + Gantt", "Grid", "Gantt", "Calendar", "Milestone", "Kanban", "Critical Path", "Portfolio Timeline"]);
     fireEvent.click(screen.getByRole("tab", { name }));
   };
 
@@ -289,6 +291,7 @@ describe("Project Schedule views", () => {
 
   it("shows the CSV import panel and previews without saving", async () => {
     renderApp("/project-schedule");
+    fireEvent.click(await screen.findByRole("tab", { name: "Grid" }));
     await screen.findByRole("table", { name: "Schedule grid" });
     fireEvent.click(screen.getByRole("button", { name: "Import CSV" }));
     fireEvent.change(screen.getByLabelText("CSV text"), { target: { value: "Task ID,Task Name\n1,X" } });

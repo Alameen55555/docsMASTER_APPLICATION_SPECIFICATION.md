@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageShell } from "../components/PageShell";
 import { api } from "../context/AuthContext";
 import { useProjects } from "../context/ProjectContext";
+import { ScheduleSplit } from "./ScheduleSplit";
 import { CalendarView, CriticalPathView, GanttView, KanbanView, MilestoneView, PortfolioTimelineView, type Schedule, type Task } from "./ScheduleViews";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const VIEWS = ["Grid", "Gantt", "Calendar", "Milestone", "Kanban", "Critical Path", "Portfolio Timeline"] as const;
+const VIEWS = ["Grid + Gantt", "Grid", "Gantt", "Calendar", "Milestone", "Kanban", "Critical Path", "Portfolio Timeline"] as const;
 const PRIORITIES = ["Low", "Medium", "High", "Critical"];
 type View = (typeof VIEWS)[number];
 
@@ -36,7 +37,7 @@ export function SchedulePage() {
   const [holiday, setHoliday] = useState("");
   const [blName, setBlName] = useState("");
   const [info, setInfo] = useState<string | null>(null);
-  const [view, setView] = useState<View>("Grid");
+  const [view, setView] = useState<View>("Grid + Gantt");
   const [templates, setTemplates] = useState<{ key: string; label: string }[]>([]);
   const [tpl, setTpl] = useState("");
   const [importText, setImportText] = useState("");
@@ -155,6 +156,7 @@ export function SchedulePage() {
         ))}
       </div>
 
+      {view === "Grid + Gantt" && <ScheduleSplit data={data} edit={edit} act={send} canWrite={canWrite} />}
       {view === "Gantt" && <GanttView data={data} edit={edit} canWrite={canWrite} />}
       {view === "Calendar" && <CalendarView data={data} />}
       {view === "Milestone" && <MilestoneView data={data} />}
