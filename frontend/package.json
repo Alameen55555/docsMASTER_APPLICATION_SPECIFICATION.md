@@ -10,10 +10,13 @@
   },
   "dependencies": {
     "@azure/msal-browser": "^5.31.2",
+    "@tiptap/core": "^3.35.2",
     "@tiptap/extension-color": "^3.35.2",
     "@tiptap/extension-font-family": "^3.35.2",
     "@tiptap/extension-highlight": "^3.35.2",
     "@tiptap/extension-link": "^3.35.2",
+    "@tiptap/extension-subscript": "^3.35.2",
+    "@tiptap/extension-superscript": "^3.35.2",
     "@tiptap/extension-table": "^3.35.2",
     "@tiptap/extension-table-cell": "^3.35.2",
     "@tiptap/extension-table-header": "^3.35.2",

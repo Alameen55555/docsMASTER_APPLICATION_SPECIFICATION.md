@@ -179,3 +179,12 @@ section[aria-label$="attachments"] h2 { background: none; border: none; padding:
 .editor th { background: var(--lumen-navy); color: #fff; }
 
 .table-panel { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; flex-basis: 100%; }
+
+/* Word-style ribbon dropdowns */
+.rte-toolbar { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; position: relative; overflow: visible; }
+.menu { position: relative; }
+.menu-panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 14rem; display: flex; flex-direction: column; gap: .5rem; padding: .6rem; background: #fff; border: 1px solid var(--lumen-line); border-top: 3px solid var(--lumen-green); border-radius: 4px; box-shadow: 0 6px 16px rgba(0,32,91,.2); }
+.menu-panel label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .85rem; }
+.menu-row { display: flex; flex-wrap: wrap; gap: .3rem; }
+.menu button[aria-expanded="true"] { background: var(--lumen-navy); }
+.editor blockquote { border-left: 4px solid var(--lumen-blue); margin-left: 0; padding-left: .8rem; color: #3b4a63; }
