@@ -21,8 +21,8 @@ export function sanitize(html: string) {
 const FONTS = ["Arial", "Times New Roman", "Courier New", "Georgia", "Verdana"];
 
 function Toolbar({ editor, label }: { editor: Editor; label: string }) {
-  const btn = (title: string, action: () => void, active = false) => (
-    <button key={title} type="button" title={title} aria-label={title} aria-pressed={active} onClick={action}>
+  const btn = (title: string, action: () => void, active = false, disabled = false) => (
+    <button key={title} type="button" title={title} aria-label={title} aria-pressed={active} disabled={disabled} onClick={action}>
       {title}
     </button>
   );
@@ -93,15 +93,13 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
           <button type="button" onClick={() => { chain().insertTable({ rows, cols, withHeaderRow: header }).run(); setSetup(false); }}>Insert table</button>
         </span>
       )}
-      {inTable && (
-        <span className="table-tools" role="group" aria-label="Table tools">
-          {btn("Add column", () => chain().addColumnAfter().run())}
-          {btn("Add row", () => chain().addRowAfter().run())}
-          {btn("Delete column", () => chain().deleteColumn().run())}
-          {btn("Delete row", () => chain().deleteRow().run())}
-          {btn("Delete table", () => chain().deleteTable().run())}
-        </span>
-      )}
+      <span className="table-tools" role="group" aria-label="Table tools" title={inTable ? undefined : "Click inside a table to use these"}>
+        {btn("Add column", () => chain().addColumnAfter().run(), false, !inTable)}
+        {btn("Add row", () => chain().addRowAfter().run(), false, !inTable)}
+        {btn("Delete column", () => chain().deleteColumn().run(), false, !inTable)}
+        {btn("Delete row", () => chain().deleteRow().run(), false, !inTable)}
+        {btn("Delete table", () => chain().deleteTable().run(), false, !inTable)}
+      </span>
     </div>
   );
 }
@@ -123,6 +121,7 @@ export function RichTextEditor({ label, value, onChange, readOnly = false }: Pro
     ],
     content: sanitize(value),
     editable: !readOnly,
+    shouldRerenderOnTransaction: true,
     editorProps: { attributes: { id, role: "textbox", "aria-multiline": "true", "aria-label": label, class: "editor" } },
     onUpdate: ({ editor: e }) => onChange?.(e.getHTML()),
   });
