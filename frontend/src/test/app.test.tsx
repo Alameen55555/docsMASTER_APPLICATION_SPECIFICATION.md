@@ -8,6 +8,17 @@ import { NAV_ITEMS } from "../nav";
 
 const user = { id: 1, email: "pm@example.invalid", displayName: "Jordan Lee", role: "Project Manager" };
 
+const comp = (o: object) => ({ wbs: "1", level: 0, isParent: false, start: "2027-01-04", finish: "2027-01-06", duration: 3, percent: 0, totalFloat: 0, critical: true, baselineStart: null, baselineFinish: null, finishVariance: null, status: "Not Started", overdue: false, ...o });
+const base = { parentNo: null, mode: "auto", milestone: false, priority: "Medium", assigned: "", successors: [], start: null };
+const SCHEDULE = {
+  projectStart: "2027-01-04", calendar: { workdays: [1, 2, 3, 4, 5], holidays: [] }, errors: [], baselineVersion: null,
+  health: { total: 2, completed: 0, inProgress: 0, notStarted: 2, overdue: 0, critical: 2, unassigned: 2, projectStart: "2027-01-04", projectFinish: "2027-01-08", finishVariance: null },
+  tasks: [
+    { ...base, no: 1, name: "Design", duration: 3, percent: 0, predecessors: "", successors: [2], computed: comp({}) },
+    { ...base, no: 2, name: "Build", duration: 2, percent: 0, predecessors: "1", computed: comp({ wbs: "2", start: "2027-01-07", finish: "2027-01-08", duration: 2, critical: false, totalFloat: 2 }) },
+  ],
+};
+
 function mockApi(signedIn: boolean) {
   vi.stubGlobal(
     "fetch",
@@ -21,6 +32,7 @@ function mockApi(signedIn: boolean) {
       if (url.endsWith("/access")) return ok({ access: "write" });
       if (url.endsWith("/sections")) return ok([{ key: "scope", content: "<p>Scope text</p>", enabled: true, version: 1 }, { key: "risk_plan", content: "", enabled: false, version: 1 }]);
       if (url === "/api/about/image/meta") return ok({ state: "default" });
+      if (url.endsWith("/schedule")) return ok(SCHEDULE);
       return ok([]);
     }),
   );
@@ -66,6 +78,38 @@ describe("navigation (signed in)", () => {
     renderApp("/execution");
     expect(await screen.findByRole("heading", { level: 1, name: "Execution" })).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(/page shell only/i);
+  });
+});
+
+describe("Project Schedule grid", () => {
+  beforeEach(() => {
+    mockApi(true);
+    sessionStorage.setItem("lipmp.devToken", "dev:pm@example.invalid");
+    localStorage.setItem("lipmp.selectedProject", "PRJ-001");
+  });
+
+  it("renders computed schedule, health and highlights critical tasks", async () => {
+    renderApp("/project-schedule");
+    const grid = await screen.findByRole("table", { name: "Schedule grid" });
+    expect(within(grid).getByLabelText("Name of task 2")).toHaveValue("Build");
+    expect(within(grid).getByText("2027-01-08", { selector: "td" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Schedule health" })).toHaveTextContent("Critical: 2");
+    const rows = within(grid).getAllByRole("row");
+    expect(rows[1]).toHaveAttribute("data-critical", "true");
+    expect(rows[2]).toHaveAttribute("data-critical", "false");
+    expect(screen.getByRole("note")).toHaveTextContent(/later phase/i);
+  });
+
+  it("filters by search and sends edits to the API", async () => {
+    renderApp("/project-schedule");
+    const grid = await screen.findByRole("table", { name: "Schedule grid" });
+    fireEvent.change(screen.getByLabelText("Search tasks"), { target: { value: "build" } });
+    expect(within(grid).queryByLabelText("Name of task 1")).not.toBeInTheDocument();
+    const dur = within(grid).getByLabelText("Duration of task 2");
+    fireEvent.change(dur, { target: { value: "4" } });
+    fireEvent.blur(dur);
+    const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    await vi.waitFor(() => expect(calls.some(([u, i]) => u === "/api/projects/PRJ-001/tasks/2" && i?.method === "PATCH" && i.body === JSON.stringify({ duration: 4 }))).toBe(true));
   });
 });
 

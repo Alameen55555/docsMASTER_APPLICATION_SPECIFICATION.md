@@ -29,3 +29,11 @@ main { flex: 1; padding: 1rem 1.5rem; max-width: 70rem; }
 .editor:focus-visible { outline: 3px solid #1a5fb4; }
 .editor table { border-collapse: collapse; }
 .editor td, .editor th { border: 1px solid #889; padding: .25rem; }
+
+.toolbar { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: .75rem 0; }
+.health ul { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; list-style: none; padding: 0; }
+table.grid { border-collapse: collapse; font-size: .85rem; }
+table.grid th, table.grid td { border: 1px solid #ccc; padding: .2rem .35rem; text-align: left; white-space: nowrap; }
+table.grid input, table.grid select { font: inherit; }
+table.grid tr.critical td { background: #fdeaea; }
+.row-actions button { margin-right: .15rem; }

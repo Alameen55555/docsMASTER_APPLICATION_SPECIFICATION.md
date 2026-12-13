@@ -141,6 +141,61 @@ export const MIGRATIONS: { id: string; sql: string[] }[] = [
       `CREATE INDEX idx_auth_records_project ON authorization_records (project_id)`,
     ],
   },
+  {
+    // Only schedule INPUTS are stored. Dates, float and criticality are computed on read by engine.ts.
+    id: "003_schedule",
+    sql: [
+      `CREATE TABLE project_calendars (
+        project_id INTEGER PRIMARY KEY REFERENCES projects(id),
+        workdays TEXT NOT NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT now()
+      )`,
+      `CREATE TABLE calendar_holidays (
+        id SERIAL PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        day TEXT NOT NULL
+      )`,
+      `CREATE TABLE tasks (
+        id SERIAL PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        task_no INTEGER NOT NULL,
+        parent_no INTEGER,
+        position INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        duration INTEGER NOT NULL DEFAULT 1,
+        start_date TEXT,
+        mode TEXT NOT NULL DEFAULT 'auto',
+        is_milestone BOOLEAN NOT NULL DEFAULT false,
+        percent_complete INTEGER NOT NULL DEFAULT 0,
+        priority TEXT NOT NULL DEFAULT 'Medium',
+        assigned_to TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMP NOT NULL DEFAULT now(),
+        updated_at TIMESTAMP NOT NULL DEFAULT now(),
+        archived_at TIMESTAMP
+      )`,
+      `CREATE TABLE task_dependencies (
+        id SERIAL PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        task_no INTEGER NOT NULL,
+        predecessor_no INTEGER NOT NULL,
+        type TEXT NOT NULL,
+        lag INTEGER NOT NULL DEFAULT 0
+      )`,
+      `CREATE TABLE task_history (
+        id SERIAL PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        task_no INTEGER NOT NULL,
+        field TEXT NOT NULL,
+        old_value TEXT,
+        new_value TEXT,
+        actor_id INTEGER NOT NULL REFERENCES users(id),
+        at TIMESTAMP NOT NULL DEFAULT now()
+      )`,
+      `CREATE INDEX idx_tasks_project ON tasks (project_id)`,
+      `CREATE INDEX idx_task_deps_project ON task_dependencies (project_id)`,
+    ],
+  },
 ];
 
 export async function migrate(db: Db) {

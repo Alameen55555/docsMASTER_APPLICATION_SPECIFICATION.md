@@ -52,14 +52,23 @@ Migrations are append-only and live in `backend/src/db.ts` (`MIGRATIONS`), appli
 - `PATCH /api/projects/:id` also accepts `sponsor, priority, startDate, targetDate, programName, portfolioName, description, justification, objectives, scope`.
 - Stakeholders: `GET|POST /api/projects/:id/stakeholders`, `PATCH|DELETE .../:sid` (delete archives).
 - Authorization: `GET|POST /api/projects/:id/authorization` (append-only status history; not an e-signature).
-- Baselines: `GET|POST /api/projects/:id/baselines`, `GET .../:version`. Baselines are immutable (no update or delete routes).
+- Baselines: `GET|POST /api/projects/:id/baselines`, `GET .../:version`. Baselines are immutable (no update or delete routes). Snapshots include the computed schedule (`schedule.tasks`: no, name, start, finish, duration).
+
+### Phase 4 additions: schedule grid and engine
+- `GET /api/projects/:id/schedule[?baseline=N]` returns inputs plus computed values (WBS, dates, float, critical, baseline variance), calendar, health summary and any errors. Defaults to the latest baseline.
+- Tasks: `POST /api/projects/:id/tasks` (optional `afterNo`/`parentNo`), `PATCH|DELETE .../tasks/:no` (delete removes the subtree and dependencies on it), `POST .../tasks/:no/duplicate|indent|outdent|move-up|move-down`, `GET .../tasks/:no/history`. `predecessors` is text such as `3, 4SS+2, 5FF-1` (type defaults to FS; lag in working days, may be negative).
+- Calendar: `GET|PUT /api/projects/:id/calendar` (`workdays` 0=Sun..6=Sat, `holidays` dates).
+- Every change is applied to an in-memory copy, validated by the engine (`backend/src/engine.ts`) and rejected with 400 and a list of issues (cycles, missing/self/summary predecessors, invalid dates, durations, percent) before anything is saved. Only inputs are stored; dates are recomputed on every read.
+- Date model: dates are `YYYY-MM-DD`; durations are working days; finish is inclusive (1-day task starts and finishes the same day); milestones have duration 0. FS successor starts the next working day (a milestone lands on the predecessor's finish day). Summary tasks roll up (min start, max finish, duration-weighted %) and cannot have predecessors. Manual tasks keep their start; automatic tasks use the date as start-no-earlier-than. Critical = total float ≤ 0. Variance is in working days (positive = late).
+- Golden tests: `backend/src/engine.test.ts` (dependency types, lag, holidays, rollups, milestones, critical path, baseline variance, cycles, invalid dates, recalculation) and `backend/src/schedule.test.ts` (API).
 
 ## Known limitations
+- Schedule grid (Phase 4) does not yet have: undo/redo, copy/paste, multi-select, column resize/freeze/hide, Excel import/export, administrator-defined custom fields, schedule templates, a task-assignment model (Assigned is free text), a task history viewer in the UI (API exists), or baseline version selection in the UI. Gantt, Calendar, Milestone, Kanban, Critical Path and Portfolio Timeline views are Phase 5. The engine's date conventions above are documented choices, not validated against any external scheduling tool. "Today" for overdue is the server date.
 - Entra sign-in has been tested only with locally signed test tokens (backend) and has not been exercised against a real tenant/app registration; the frontend MSAL flow is untested.
 - Tests run against `pg-mem`, not a real PostgreSQL instance; run the migrations against real PostgreSQL before relying on them.
 - No UI yet for administrators to change global roles or manage members (API exists for members; role changes require database access).
 - Program Manager scoping to programs is not implemented; access is membership-based.
-- WBS and Schedule Planning are narrative rich-text sections until the schedule engine (Phase 4); Initial Risks is a rich-text section until the Risks register (Phase 6). Baselines snapshot project information, narrative sections and stakeholders only (`schedule: null`).
+- WBS and Schedule Planning are narrative rich-text sections (the task grid is under Project Schedule); Initial Risks is a rich-text section until the Risks register (Phase 6). Baselines do not yet include cost data.
 - Program and portfolio on a project are free text until the hierarchy module exists.
 - Rich-text editing (Tiptap) has been unit-tested only lightly in jsdom; browser behavior of toolbar actions has not been verified in an automated browser test. Autosave is 1.5 s after the last edit; a conflicting save asks the user to reload.
 - Editors are not collaborative in real time; concurrent edits are detected, not merged.

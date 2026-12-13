@@ -3,6 +3,7 @@ import type { Db } from "./db.js";
 import { accessFor, audit, getProject, isAdmin, toCode } from "./projects.js";
 import { SECTION_KEYS, getSections, getTemplates, saveSection, saveTemplate } from "./content.js";
 import type { User } from "./users.js";
+import { scheduleSnapshot } from "./schedule.js";
 
 type Need = "read" | "write";
 type WithProject = (need: Need, fn: (req: Request, res: Response, id: number) => Promise<unknown>) => RequestHandler;
@@ -256,8 +257,8 @@ export function registerPhase3(app: Application, db: Db, withProject: WithProjec
     if (description !== undefined && description !== null && (typeof description !== "string" || description.length > 2000)) return res.status(400).json({ error: "invalid description" });
     const max = await db.query<{ v: number | null }>(`SELECT MAX(version) AS v FROM project_baselines WHERE project_id = $1`, [id]);
     const version = (max.rows[0]?.v ?? 0) + 1;
-    // Schedule and cost data join the snapshot when those modules exist (Phase 4+).
-    const snapshot = JSON.stringify({ project: await getProject(db, id), sections: await getSections(db, id), stakeholders: await listStakeholders(id), schedule: null });
+    // Cost data joins the snapshot when that module exists. The schedule is the computed dates at approval time.
+    const snapshot = JSON.stringify({ project: await getProject(db, id), sections: await getSections(db, id), stakeholders: await listStakeholders(id), schedule: await scheduleSnapshot(db, id) });
     await db.query(
       `INSERT INTO project_baselines (project_id, version, name, description, approved_by, approved_at, snapshot) VALUES ($1,$2,$3,$4,$5,now(),$6)`,
       [id, version, name.trim(), description ?? null, req.user!.id, snapshot],
