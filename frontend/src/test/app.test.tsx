@@ -32,6 +32,11 @@ const ACRONYMS = {
     { id: 2, acronym: "ETC", fullTerm: "Estimate to Complete", definition: "Cost to finish.", category: "Cost", related: [], referenceUrl: null, reviewStatus: "Reviewed" },
   ],
 };
+let aiStatus: object = { enabled: false, provider: null, reason: "AI is disabled until an approved provider is configured.", kinds: [] };
+const AI_DRAFT = {
+  no: 1, code: "AI-001", kind: "risks", status: "Draft", provider: "local-rules", title: "Risks summary draft for PRJ-001", notice: "AI-generated draft. Not approved; do not publish.",
+  paragraphs: [{ text: "1 risks recorded; 1 open.", sources: ["R-001"] }], missing: ["Open risks with no owner: R-001."], reviewNote: "", humanEdited: false, requestedBy: "Pat", reviewedBy: null,
+};
 const SUMMARY = {
   projects: 1, active: 1, byStatus: { Planning: 1 }, byHealth: { Green: 1 }, averageProgress: 10, milestonesDue: 2, milestonesOverdue: 1, openRisks: 3, highRisks: 1, openIssues: 0, criticalIssues: 0,
   overdueActions: 0, overdueTasks: 0, behindSchedule: 0, projectsWithoutBaseline: 1, scheduleErrors: 0, managers: [{ name: "Jordan Lee", projects: 1 }], resources: [],
@@ -77,6 +82,10 @@ function mockApi(signedIn: boolean) {
       if (url === "/api/register-kinds") return ok([RISK_KIND]);
       if (url.startsWith("/api/portfolio")) return ok(PORTFOLIO);
       if (url.startsWith("/api/acronyms")) return ok(ACRONYMS);
+      if (url === "/api/ai/status") return ok(aiStatus);
+      if (url.endsWith("/ai/drafts") && init?.method === "POST") return { ok: true, status: 201, json: async () => AI_DRAFT };
+      if (url.endsWith("/ai/drafts/1/review")) return ok({ ...AI_DRAFT, status: "Approved" });
+      if (url.endsWith("/ai/drafts")) return ok([]);
       if (url.endsWith("/closure")) return ok(CLOSURE);
       if (url.endsWith("/closure/benefits")) return ok(BENEFITS);
       if (url.endsWith("/closure/items") && init?.method === "POST") return { ok: true, status: 201, json: async () => ({}) };
@@ -332,9 +341,32 @@ describe("Reporting", () => {
     localStorage.setItem("lipmp.selectedProject", "PRJ-001");
   });
 
-  it("states AI drafting is disabled, disables unbuilt types and previews with data gaps", async () => {
+  it("shows AI drafting as disabled by default", async () => {
     renderApp("/reporting");
-    expect(await screen.findByText(/AI report drafting is disabled/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("tab", { name: "AI drafts" }));
+    expect(await screen.findByText(/AI drafting is disabled/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Generate draft" })).not.toBeInTheDocument();
+  });
+
+  it("generates a sourced draft and requires explicit human approval", async () => {
+    aiStatus = { enabled: true, provider: "local-rules", reason: "", kinds: ["risks"] };
+    try {
+      renderApp("/reporting");
+      fireEvent.click(await screen.findByRole("tab", { name: "AI drafts" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Generate draft" }));
+      expect(await screen.findByText(/Not approved; do not publish/)).toBeInTheDocument();
+      expect(screen.getByText("Sources: R-001")).toBeInTheDocument();
+      expect(screen.getByText("Open risks with no owner: R-001.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Approve draft" }));
+      await vi.waitFor(() => expect((fetch as unknown as { mock: { calls: string[][] } }).mock.calls.some((c) => c[0].endsWith("/ai/drafts/1/review"))).toBe(true));
+    } finally {
+      aiStatus = { enabled: false, provider: null, reason: "AI is disabled until an approved provider is configured.", kinds: [] };
+    }
+  });
+
+  it("explains AI drafts are separate, disables unbuilt types and previews with data gaps", async () => {
+    renderApp("/reporting");
+    expect(await screen.findByText(/never inserted into reports automatically/)).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /Closure \(not available yet\)/ })).toBeDisabled();
     expect(within(screen.getByRole("group", { name: /Sections/ })).getByText("Risks")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));

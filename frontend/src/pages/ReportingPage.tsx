@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AiDrafts } from "./AiDrafts";
 import { FormField, PageShell } from "../components/PageShell";
 import { RichTextEditor } from "../components/RichTextEditor";
 import { api } from "../context/AuthContext";
@@ -229,7 +230,7 @@ function Builder({ pid, canWrite, onSaved }: { pid: string; canWrite: boolean; o
 
   return (
     <section aria-label="Report builder">
-      <p role="note" className="notice">AI report drafting is disabled. Narratives are written by people; sections are generated from current project records and flag missing data.</p>
+      <p role="note" className="notice">Narratives are written by people; sections are generated from current project records and flag missing data. AI-assisted summaries are separate drafts on the AI drafts tab and are never inserted into reports automatically.</p>
       <div className="toolbar">
         <FormField label="Report type" id="rpt-type">
           <select id="rpt-type" value={type} onChange={(e) => pickType(e.target.value)}>
@@ -303,10 +304,11 @@ export function ReportingPage() {
     <PageShell title="Reporting">
       <p>{selected.id} · {selected.name}</p>
       <div role="tablist" aria-label="Reporting sections" className="toolbar">
-        {["Builder", "Saved reports"].map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}
+        {["Builder", "Saved reports", "AI drafts"].map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}
       </div>
       {tab === "Builder" && <Builder key={pid} pid={pid} canWrite={canWrite} onSaved={() => setNonce((n) => n + 1)} />}
       {tab === "Saved reports" && <SavedReports key={pid} pid={pid} canWrite={canWrite} nonce={nonce} reload={() => setNonce((n) => n + 1)} />}
+      {tab === "AI drafts" && <AiDrafts key={pid} pid={pid} canWrite={canWrite} />}
     </PageShell>
   );
 }

@@ -353,6 +353,28 @@ export const MIGRATIONS: { id: string; sql: string[] }[] = [
           ...acronymSeedSql(),
         ],
       },
+      {
+        id: "009_ai_drafts",
+        sql: [
+          `CREATE TABLE ai_drafts (
+            id SERIAL PRIMARY KEY,
+            project_id INTEGER NOT NULL REFERENCES projects(id),
+            draft_no INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            content TEXT NOT NULL,
+            missing TEXT NOT NULL DEFAULT '[]',
+            status TEXT NOT NULL DEFAULT 'Draft',
+            review_note TEXT NOT NULL DEFAULT '',
+            edited BOOLEAN NOT NULL DEFAULT false,
+            requested_by INTEGER NOT NULL REFERENCES users(id),
+            reviewed_by INTEGER REFERENCES users(id),
+            created_at TIMESTAMP NOT NULL DEFAULT now(),
+            reviewed_at TIMESTAMP
+          )`,
+          `CREATE UNIQUE INDEX ai_drafts_no ON ai_drafts (project_id, draft_no)`,
+        ],
+      },
 ];
 
 export async function migrate(db: Db) {
