@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Color, FontFamily, TextStyle } from "@tiptap/extension-text-style";
@@ -27,6 +27,12 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
     </button>
   );
   const chain = () => editor.chain().focus();
+  const [setup, setSetup] = useState(false);
+  const [rows, setRows] = useState(3);
+  const [cols, setCols] = useState(3);
+  const [header, setHeader] = useState(true);
+  const clamp = (n: number, max: number) => Math.min(max, Math.max(1, Math.floor(n) || 1));
+  const inTable = editor.isActive("table");
   return (
     <div role="toolbar" aria-label={`${label} formatting`} className="toolbar">
       <select
@@ -78,7 +84,24 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
         if (url === "") chain().unsetLink().run();
         else if (/^(https?:|mailto:)/i.test(url)) chain().setLink({ href: url }).run();
       }, editor.isActive("link"))}
-      {btn("Table", () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}
+      {btn("Table", () => setSetup((s) => !s), setup)}
+      {setup && (
+        <span className="table-setup" role="group" aria-label="Table size">
+          <label>Rows <input type="number" min={1} max={50} value={rows} onChange={(e) => setRows(clamp(e.target.valueAsNumber, 50))} /></label>
+          <label>Columns <input type="number" min={1} max={20} value={cols} onChange={(e) => setCols(clamp(e.target.valueAsNumber, 20))} /></label>
+          <label><input type="checkbox" checked={header} onChange={(e) => setHeader(e.target.checked)} /> Header row</label>
+          <button type="button" onClick={() => { chain().insertTable({ rows, cols, withHeaderRow: header }).run(); setSetup(false); }}>Insert table</button>
+        </span>
+      )}
+      {inTable && (
+        <span className="table-tools" role="group" aria-label="Table tools">
+          {btn("Add column", () => chain().addColumnAfter().run())}
+          {btn("Add row", () => chain().addRowAfter().run())}
+          {btn("Delete column", () => chain().deleteColumn().run())}
+          {btn("Delete row", () => chain().deleteRow().run())}
+          {btn("Delete table", () => chain().deleteTable().run())}
+        </span>
+      )}
     </div>
   );
 }
