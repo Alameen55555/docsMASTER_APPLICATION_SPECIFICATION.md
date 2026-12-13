@@ -25,6 +25,17 @@ const RISK_KIND = {
 };
 const RISK_ITEM = { no: 1, code: "R-001", kind: "risk", title: "Vendor delay", description: "", owner: "Sam", status: "Open", priority: null, date: "2020-01-01", fields: { probability: 4, impact: 3, response: "" }, severity: "High", severityScore: 12, overdue: true, archived: false };
 
+const SUMMARY = {
+  projects: 1, active: 1, byStatus: { Planning: 1 }, byHealth: { Green: 1 }, averageProgress: 10, milestonesDue: 2, milestonesOverdue: 1, openRisks: 3, highRisks: 1, openIssues: 0, criticalIssues: 0,
+  overdueActions: 0, overdueTasks: 0, behindSchedule: 0, projectsWithoutBaseline: 1, scheduleErrors: 0, managers: [{ name: "Jordan Lee", projects: 1 }], resources: [],
+};
+const PORTFOLIO = {
+  generatedAt: "2026-01-01T00:00:00Z", truncated: false, limit: 200, summary: SUMMARY,
+  options: { customer: ["C"], program: [], portfolio: [], manager: ["Jordan Lee"], status: ["Planning"], health: ["Green"] },
+  hierarchy: [{ portfolio: "(Unassigned)", summary: SUMMARY, programs: [{ program: "(Unassigned)", projects: ["PRJ-001"], summary: SUMMARY }] }],
+  projects: [{ id: "PRJ-001", name: "Demo", customer: "C", portfolio: "(Unassigned)", program: "(Unassigned)", manager: "Jordan Lee", status: "Planning", health: "Green", progress: 10, startDate: "2027-01-04", targetDate: "2027-03-01", forecastFinish: null, baselineFinish: null, finishVariance: null, scheduleError: false, overdueTasks: 0, openRisks: 3, highRisks: 1, openIssues: 0, criticalIssues: 0, overdueActions: 0, milestonesDue: 2, milestonesOverdue: 1 }],
+};
+
 const REPORT_CATALOG = {
   types: [
     { key: "executive_status", label: "Executive Status", available: true, sections: ["executive_summary", "milestones"] },
@@ -48,6 +59,7 @@ function mockApi(signedIn: boolean) {
       if (url === "/api/about/image/meta") return ok({ state: "default" });
       if (url.endsWith("/schedule")) return ok(SCHEDULE);
       if (url === "/api/register-kinds") return ok([RISK_KIND]);
+      if (url.startsWith("/api/portfolio")) return ok(PORTFOLIO);
       if (url === "/api/report-types") return ok(REPORT_CATALOG);
       if (url.endsWith("/report-templates")) return ok([]);
       if (url.endsWith("/reports/preview")) return ok({ title: "Executive Status", type: "executive_status", generatedAt: "2026-01-01T00:00:00Z", sections: [{ key: "executive_summary", title: "Executive summary", html: "<h2>Executive summary</h2>", missing: ["No narrative has been written; a person must write or review it."] }] });
@@ -98,9 +110,33 @@ describe("navigation (signed in)", () => {
   });
 
   it("renders non-About routes as honest shells", async () => {
-    renderApp("/portfolio");
-    expect(await screen.findByRole("heading", { level: 1, name: "Portfolio" })).toBeInTheDocument();
+    renderApp("/closure");
+    expect(await screen.findByRole("heading", { level: 1, name: "Closure" })).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(/page shell only/i);
+  });
+});
+
+describe("Portfolio", () => {
+  beforeEach(() => {
+    mockApi(true);
+    sessionStorage.setItem("lipmp.devToken", "dev:pm@example.invalid");
+  });
+
+  it("shows the dashboard summary, charts and honest filter notice", async () => {
+    renderApp("/portfolio");
+    expect(await screen.findByRole("group", { name: "Milestones overdue" })).toHaveTextContent("1");
+    expect(screen.getByRole("img", { name: /Projects by health: Green 1/ })).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent(/Business unit and project type/i);
+  });
+
+  it("sends filters to the API and drills down from the hierarchy", async () => {
+    renderApp("/portfolio");
+    await screen.findByRole("option", { name: "Green" });
+    fireEvent.change(screen.getByLabelText("Health"), { target: { value: "Green" } });
+    await vi.waitFor(() => expect((fetch as unknown as { mock: { calls: string[][] } }).mock.calls.some((c) => c[0] === "/api/portfolio?health=Green")).toBe(true));
+    fireEvent.click(screen.getByRole("tab", { name: "Hierarchy" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open schedule for PRJ-001" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Project Schedule" })).toBeInTheDocument();
   });
 });
 

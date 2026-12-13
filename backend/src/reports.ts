@@ -44,7 +44,7 @@ export const REPORT_TYPES: { key: string; label: string; available: boolean; sec
   { key: "risk_issue", label: "Risk/Issue", available: true, sections: ["risks", "issues", "management_attention"] },
   { key: "actions", label: "Actions", available: true, sections: ["actions"] },
   { key: "schedule_performance", label: "Schedule Performance", available: true, sections: ["health", "schedule", "milestones"] },
-  { key: "portfolio", label: "Portfolio", available: false, sections: [], note: "Portfolio reports arrive with the Portfolio module." },
+  { key: "portfolio", label: "Portfolio", available: false, sections: [], note: "Saved portfolio reports are not built yet; the Portfolio dashboard has a CSV export." },
   { key: "closure", label: "Closure", available: false, sections: [], note: "Closure reports arrive with the Closure module." },
   { key: "benefits_realization", label: "Benefits Realization", available: false, sections: [], note: "Benefits Realization reports arrive with the Closure module." },
 ];
