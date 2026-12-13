@@ -6,6 +6,7 @@ import { listUsers } from "./users.js";
 import { registerPhase3 } from "./phase3.js";
 import { registerSchedule } from "./schedule.js";
 import { registerRegisters } from "./registers.js";
+import { registerReports } from "./reports.js";
 import {
   accessFor, archiveProject, canCreate, createProject, getProject, listMembers, listProjects,
   parseCode, removeMember, setMember, updateProject, validatePatch, type MemberRole,
@@ -90,6 +91,7 @@ export function createApp(opts: { db: Db; auth: AuthConfig; corsOrigins?: string
   registerPhase3(app, db, withProject, wrap);
   registerSchedule(app, db, withProject);
   registerRegisters(app, db, withProject, wrap);
+  registerReports(app, db, withProject, wrap);
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     const status = (err as { status?: number }).status;
     if (status === 413) return res.status(413).json({ error: "Payload too large" });

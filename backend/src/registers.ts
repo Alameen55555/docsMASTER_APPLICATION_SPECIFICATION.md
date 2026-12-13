@@ -184,6 +184,24 @@ const SORTS: Record<string, (i: Item) => string | number> = {
   priority: (i) => SEVERITIES.indexOf(i.priority ?? ""), date: (i) => i.date ?? "9999-99-99", severity: (i) => i.severityScore ?? 0,
 };
 
+// Milestones are schedule tasks flagged as milestones: one record, two views.
+export async function milestonesFor(db: Db, projectId: number) {
+  const s = await buildSchedule(db, projectId);
+  return s.tasks.filter((t) => t.milestone && t.computed).map((t) => ({
+    id: `M-${pad(t.no)}`, taskNo: t.no, name: t.name, description: t.notes, owner: t.assigned,
+    baseline: t.computed!.baselineFinish, forecast: t.computed!.finish, actual: t.actualFinish ?? (t.percent === 100 ? t.computed!.finish : null),
+    status: t.computed!.status, overdue: t.computed!.overdue, variance: t.computed!.finishVariance, percent: t.computed!.percent,
+  }));
+}
+
+// Non-archived items of one kind, for modules that read the shared registers (Reporting).
+export async function registerItems(db: Db, projectId: number, kind: string) {
+  const def = kindDef(kind);
+  if (!def) return [];
+  const rows = (await db.query<DbRow>(`SELECT ${COLS} FROM register_items WHERE project_id = $1 AND kind = $2 ORDER BY item_no`, [projectId, kind])).rows;
+  return rows.map((r) => toItem(def, r)).filter((i) => !i.archived);
+}
+
 export function registerRegisters(app: Application, db: Db, withProject: WithProject, wrap: Wrap) {
   const base = "/api/projects/:id/registers";
 
@@ -233,15 +251,7 @@ export function registerRegisters(app: Application, db: Db, withProject: WithPro
 
   app.get("/api/register-kinds", wrap(async (_req, res) => res.json(KINDS)));
 
-  // Milestones are schedule tasks flagged as milestones: one record, two views.
-  const milestones = async (projectId: number) => {
-    const s = await buildSchedule(db, projectId);
-    return s.tasks.filter((t) => t.milestone && t.computed).map((t) => ({
-      id: `M-${pad(t.no)}`, taskNo: t.no, name: t.name, description: t.notes, owner: t.assigned,
-      baseline: t.computed!.baselineFinish, forecast: t.computed!.finish, actual: t.actualFinish ?? (t.percent === 100 ? t.computed!.finish : null),
-      status: t.computed!.status, overdue: t.computed!.overdue, variance: t.computed!.finishVariance, percent: t.computed!.percent,
-    }));
-  };
+  const milestones = (projectId: number) => milestonesFor(db, projectId);
 
   app.get(`${base}/milestones`, withProject("read", async (_req, res, id) => res.json({ items: await milestones(id) })));
 

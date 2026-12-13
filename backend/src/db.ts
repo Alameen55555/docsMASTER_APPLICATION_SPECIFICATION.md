@@ -241,6 +241,43 @@ export const MIGRATIONS: { id: string; sql: string[] }[] = [
           )`,
         ],
       },
+      {
+        // Reports are immutable versions: content is frozen (as sanitized HTML sections) when a version is generated.
+        id: "006_reports",
+        sql: [
+          `CREATE TABLE report_templates (
+            id SERIAL PRIMARY KEY,
+            project_id INTEGER NOT NULL REFERENCES projects(id),
+            name TEXT NOT NULL,
+            type TEXT NOT NULL,
+            sections TEXT NOT NULL,
+            created_by INTEGER NOT NULL REFERENCES users(id),
+            created_at TIMESTAMP NOT NULL DEFAULT now()
+          )`,
+          `CREATE TABLE reports (
+            id SERIAL PRIMARY KEY,
+            project_id INTEGER NOT NULL REFERENCES projects(id),
+            report_no INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            type TEXT NOT NULL,
+            created_by INTEGER NOT NULL REFERENCES users(id),
+            created_at TIMESTAMP NOT NULL DEFAULT now()
+          )`,
+          `CREATE UNIQUE INDEX idx_reports_no ON reports (project_id, report_no)`,
+          `CREATE TABLE report_versions (
+            id SERIAL PRIMARY KEY,
+            report_id INTEGER NOT NULL REFERENCES reports(id),
+            version INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Draft',
+            sections TEXT NOT NULL,
+            generated_by INTEGER NOT NULL REFERENCES users(id),
+            generated_at TIMESTAMP NOT NULL DEFAULT now(),
+            published_by INTEGER REFERENCES users(id),
+            published_at TIMESTAMP
+          )`,
+          `CREATE UNIQUE INDEX idx_report_versions_no ON report_versions (report_id, version)`,
+        ],
+      },
 ];
 
 export async function migrate(db: Db) {

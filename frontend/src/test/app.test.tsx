@@ -25,6 +25,14 @@ const RISK_KIND = {
 };
 const RISK_ITEM = { no: 1, code: "R-001", kind: "risk", title: "Vendor delay", description: "", owner: "Sam", status: "Open", priority: null, date: "2020-01-01", fields: { probability: 4, impact: 3, response: "" }, severity: "High", severityScore: 12, overdue: true, archived: false };
 
+const REPORT_CATALOG = {
+  types: [
+    { key: "executive_status", label: "Executive Status", available: true, sections: ["executive_summary", "milestones"] },
+    { key: "closure", label: "Closure", available: false, sections: [], note: "later" },
+  ],
+  sections: [{ key: "executive_summary", title: "Executive summary", editable: true }, { key: "milestones", title: "Milestones", editable: false }, { key: "risks", title: "Risks", editable: false }],
+};
+
 function mockApi(signedIn: boolean) {
   vi.stubGlobal(
     "fetch",
@@ -40,6 +48,11 @@ function mockApi(signedIn: boolean) {
       if (url === "/api/about/image/meta") return ok({ state: "default" });
       if (url.endsWith("/schedule")) return ok(SCHEDULE);
       if (url === "/api/register-kinds") return ok([RISK_KIND]);
+      if (url === "/api/report-types") return ok(REPORT_CATALOG);
+      if (url.endsWith("/report-templates")) return ok([]);
+      if (url.endsWith("/reports/preview")) return ok({ title: "Executive Status", type: "executive_status", generatedAt: "2026-01-01T00:00:00Z", sections: [{ key: "executive_summary", title: "Executive summary", html: "<h2>Executive summary</h2>", missing: ["No narrative has been written; a person must write or review it."] }] });
+      if (url.endsWith("/reports") && init?.method === "POST") return { ok: true, status: 201, json: async () => ({ no: 1, code: "RPT-001" }) };
+      if (url.endsWith("/reports")) return ok([]);
       if (url.includes("/registers/risk?")) return ok({ total: 2, items: [RISK_ITEM, { ...RISK_ITEM, no: 2, code: "R-002", title: "Fine", overdue: false }] });
       if (url.includes("/registers/risk") && init?.method === "POST") return { ok: true, json: async () => RISK_ITEM };
       if (url.endsWith("/registers/overview")) return ok({ risk: { label: "Risks", total: 2, open: 2, overdue: 1, highOrCritical: 1 } });
@@ -200,6 +213,35 @@ describe("Execution registers", () => {
       const b = JSON.parse(c![1].body);
       expect(b).toMatchObject({ title: "New risk", status: "Open", fields: { probability: 3, impact: 5 } });
     });
+  });
+});
+
+describe("Reporting", () => {
+  beforeEach(() => {
+    mockApi(true);
+    sessionStorage.setItem("lipmp.devToken", "dev:pm@example.invalid");
+    localStorage.setItem("lipmp.selectedProject", "PRJ-001");
+  });
+
+  it("states AI drafting is disabled, disables unbuilt types and previews with data gaps", async () => {
+    renderApp("/reporting");
+    expect(await screen.findByText(/AI report drafting is disabled/)).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Closure \(not available yet\)/ })).toBeDisabled();
+    expect(within(screen.getByRole("group", { name: /Sections/ })).getByText("Risks")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByRole("region", { name: "Report preview" })).toHaveTextContent("1 data gap(s) found");
+  });
+
+  it("reorders sections and requires a title before saving a report", async () => {
+    renderApp("/reporting");
+    fireEvent.click(await screen.findByRole("button", { name: "Move Milestones up" }));
+    const items = within(screen.getByRole("group", { name: /Sections/ })).getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(items[0]).toContain("Milestones");
+    fireEvent.click(await screen.findByRole("button", { name: "Save report" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a report title");
+    fireEvent.change(screen.getByLabelText("Report title"), { target: { value: "Weekly" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save report" }));
+    expect(await screen.findByText(/Saved as RPT-001/)).toBeInTheDocument();
   });
 });
 
