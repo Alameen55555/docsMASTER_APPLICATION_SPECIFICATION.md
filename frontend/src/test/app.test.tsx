@@ -434,7 +434,7 @@ describe("accessibility (automated axe-core checks; contrast and manual WCAG 2.2
     localStorage.setItem("lipmp.selectedProject", "PRJ-001");
   });
   const cases: [string, string][] = [
-    ["/about", "Lumen Integrated Project Management Platform"], ["/pm-acronyms", "PM Acronyms"], ["/portfolio", "Portfolio"], ["/closure", "Closure"], ["/reporting", "Reporting"], ["/execution", "Execution"],
+    ["/about", "Lumen Integrated Project Management Platform"], ["/pm-acronyms", "PM Acronyms"], ["/portfolio", "Portfolio"], ["/closure", "Closure"], ["/reporting", "Reporting"], ["/execution", "Execution"], ["/project-schedule", "Project Schedule"],
   ];
   it.each(cases)("%s has no detectable violations", async (path, title) => {
     renderApp(path);

@@ -293,7 +293,7 @@ export function ScheduleSplit({ data, edit, act, canWrite }: { data: Schedule; e
               const color = barColor(t);
               if (t.milestone) {
                 const cx = x1 + ppd / 2;
-                return <polygon key={t.no} data-milestone="true" aria-label={`Milestone ${t.name}`} points={`${cx},${cy - 9} ${cx + 9},${cy} ${cx},${cy + 9} ${cx - 9},${cy}`} fill={color} stroke="#fff" onPointerDown={beginDrag(t, "move")} style={{ cursor: canWrite ? "ew-resize" : "default" }} />;
+                return <polygon key={t.no} data-milestone="true" role="img" aria-label={`Milestone ${t.name}`} points={`${cx},${cy - 9} ${cx + 9},${cy} ${cx},${cy + 9} ${cx - 9},${cy}`} fill={color} stroke="#fff" onPointerDown={beginDrag(t, "move")} style={{ cursor: canWrite ? "ew-resize" : "default" }} />;
               }
               if (c.isParent) {
                 return (
@@ -309,11 +309,11 @@ export function ScheduleSplit({ data, edit, act, canWrite }: { data: Schedule; e
                   {c.baselineStart && c.baselineFinish && (
                     <rect data-baseline="true" x={x(dn(c.baselineStart))} y={i * ROW + ROW - 6} width={(dn(c.baselineFinish) - dn(c.baselineStart) + 1) * ppd} height={3} fill="#9e9e9e" />
                   )}
-                  <rect data-bar="task" aria-label={`Bar ${t.name}`} x={x1} y={cy - 9} width={w} height={16} rx={3} fill={color} fillOpacity={0.4} stroke={sel === t.no ? "#000" : color}
+                  <rect data-bar="task" role="img" aria-label={`Bar ${t.name}`} x={x1} y={cy - 9} width={w} height={16} rx={3} fill={color} fillOpacity={0.4} stroke={sel === t.no ? "#000" : color}
                     onPointerDown={beginDrag(t, "move")} style={{ cursor: canWrite ? "grab" : "default" }} />
                   <rect data-progress="true" x={x1} y={cy - 9} width={(w * c.percent) / 100} height={16} rx={3} fill={color} pointerEvents="none" />
-                  {canWrite && <rect data-handle="resize" aria-label={`Resize ${t.name}`} x={x1 + w - 6} y={cy - 9} width={6} height={16} fill="transparent" style={{ cursor: "col-resize" }} onPointerDown={beginDrag(t, "resize")} />}
-                  {canWrite && <circle data-handle="link" aria-label={`Link from ${t.name}`} cx={x1 + w + 9} cy={cy} r={4} fill="#fff" stroke={color} strokeWidth={1.5} style={{ cursor: "crosshair" }} onPointerDown={beginLink(t, x1 + w, cy)} />}
+                  {canWrite && <rect data-handle="resize" role="img" aria-label={`Resize ${t.name}`} x={x1 + w - 6} y={cy - 9} width={6} height={16} fill="transparent" style={{ cursor: "col-resize" }} onPointerDown={beginDrag(t, "resize")} />}
+                  {canWrite && <circle data-handle="link" role="img" aria-label={`Link from ${t.name}`} cx={x1 + w + 9} cy={cy} r={4} fill="#fff" stroke={color} strokeWidth={1.5} style={{ cursor: "crosshair" }} onPointerDown={beginLink(t, x1 + w, cy)} />}
                   {w > 70 && <text x={x1 + 6} y={cy + 4} fontSize={10} fill="#fff" pointerEvents="none">{c.percent > 0 ? `${c.percent}%` : ""}</text>}
                 </g>
               );
