@@ -37,3 +37,21 @@ table.grid th, table.grid td { border: 1px solid #ccc; padding: .2rem .35rem; te
 table.grid input, table.grid select { font: inherit; }
 table.grid tr.critical td { background: #fdeaea; }
 .row-actions button { margin-right: .15rem; }
+
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: #ccc; border: 1px solid #ccc; }
+.cal-head { background: #eee; font-weight: 600; padding: .25rem; text-align: center; }
+.cal-cell { background: #fff; min-height: 5.5rem; padding: .2rem; font-size: .8rem; overflow: hidden; }
+.cal-cell.empty { background: #f7f7f7; }
+.cal-cell.off { background: #fafafa; color: #777; }
+.cal-day { font-weight: 600; }
+.cal-task { background: #e3f2fd; border-left: 3px solid #1565c0; margin-top: 2px; padding: 0 .2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-task.critical { background: #ffebee; border-left-color: #c62828; }
+.cal-more { color: #555; }
+.kanban { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
+.lane { background: #f4f4f4; border: 1px solid #ddd; padding: .5rem; min-height: 6rem; }
+.card { background: #fff; border: 1px solid #ccc; border-left: 4px solid #1565c0; margin-bottom: .5rem; padding: .4rem; }
+.card.critical { border-left-color: #c62828; }
+.portfolio-tl { display: grid; grid-template-columns: 14rem 1fr 12rem; gap: .4rem .75rem; align-items: center; }
+.pt-track { position: relative; height: 1rem; background: #eee; }
+.pt-bar { position: absolute; top: 0; bottom: 0; background: #1565c0; }
+.pt-dates { font-size: .8rem; color: #555; }

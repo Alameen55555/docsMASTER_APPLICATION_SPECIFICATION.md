@@ -196,6 +196,10 @@ export const MIGRATIONS: { id: string; sql: string[] }[] = [
       `CREATE INDEX idx_task_deps_project ON task_dependencies (project_id)`,
     ],
   },
+  {
+    id: "004_task_actuals",
+    sql: [`ALTER TABLE tasks ADD COLUMN actual_start TEXT`, `ALTER TABLE tasks ADD COLUMN actual_finish TEXT`],
+  },
 ];
 
 export async function migrate(db: Db) {

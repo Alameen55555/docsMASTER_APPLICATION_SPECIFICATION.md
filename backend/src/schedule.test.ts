@@ -104,3 +104,67 @@ describe("schedule API", () => {
     expect((await request(app).get(`/api/projects/PRJ-002/schedule`).set(contrib)).status).toBe(404);
   });
 });
+
+describe("advanced scheduling tools", () => {
+  const imp = (csv: string, commit: boolean, who = pm) => request(app).post(`${U}/schedule/import`).set(who).send({ csv, commit });
+  const GOOD = "Task ID,Task Name,Parent ID,Duration,Predecessors,Milestone,Bogus\n1,Phase,,,,,x\n2,Dig,1,3,,,\n3,Pour,1,2,2,,\n4,Done,,,3,yes,\n";
+
+  it("stores actual dates and rejects finish before start", async () => {
+    await add({ name: "A" });
+    const ok = await request(app).patch(`${U}/tasks/1`).set(pm).send({ actualStart: "2027-01-04", actualFinish: "2027-01-05" });
+    expect(task(ok.body, 1).actualFinish).toBe("2027-01-05");
+    expect((await request(app).patch(`${U}/tasks/1`).set(pm).send({ actualFinish: "2027-01-01" })).status).toBe(400);
+    expect((await request(app).patch(`${U}/tasks/1`).set(pm).send({ actualStart: "bad" })).status).toBe(400);
+  });
+
+  it("applies a template with remapped dependencies", async () => {
+    const list = await request(app).get("/api/schedule-templates").set(pm);
+    expect(list.body.map((t: any) => t.key)).toContain("cutover");
+    expect((await request(app).post(`${U}/schedule/template`).set(pm).send({ key: "nope" })).status).toBe(400);
+    const r = await request(app).post(`${U}/schedule/template`).set(pm).send({ key: "cutover" });
+    expect(r.status).toBe(200);
+    expect(r.body.tasks).toHaveLength(6);
+    expect(task(r.body, 3).predecessors).toBe("2");
+    expect(task(r.body, 3).computed.isParent).toBe(false);
+    expect(task(r.body, 1).computed.isParent).toBe(true);
+  });
+
+  it("previews without saving, then commits a valid CSV import", async () => {
+    const p = await imp(GOOD, false);
+    expect(p.status).toBe(200);
+    expect(p.body).toMatchObject({ commit: false, tasks: 4 });
+    expect(p.body.warnings[0]).toMatch(/Bogus/);
+    expect((await get()).tasks).toHaveLength(0);
+    const c = await imp(GOOD, true);
+    expect(c.status).toBe(200);
+    expect(c.body.tasks).toHaveLength(4);
+    expect(task(c.body, 3).predecessors).toBe("2");
+    expect(task(c.body, 4).milestone).toBe(true);
+  });
+
+  it("rejects bad imports listing every problem and saves nothing", async () => {
+    const bad = "Task ID,Task Name,Parent ID,Duration,Start,Predecessors\n1,A,,2,2027-02-30,\n1,Dup,,1,,\n2,B,9,x,,\n3,C,,1,,7\n";
+    const r = await imp(bad, true);
+    expect(r.status).toBe(400);
+    const msgs = r.body.issues.join("|");
+    expect(msgs).toMatch(/duplicate Task ID 1/);
+    expect(msgs).toMatch(/not a valid date/);
+    expect(msgs).toMatch(/Parent ID 9/);
+    expect(msgs).toMatch(/Duration/);
+    expect(msgs).toMatch(/not in the file/);
+    const cycle = await imp("Task ID,Task Name,Predecessors\n1,A,2\n2,B,1\n", true);
+    expect(cycle.status).toBe(400);
+    expect(cycle.body.issues.join("|")).toMatch(/Circular/);
+    expect((await get()).tasks).toHaveLength(0);
+    expect((await imp(GOOD, true, contrib)).status).toBe(403);
+  });
+
+  it("exports CSV and neutralises formula injection", async () => {
+    await add({ name: "=HYPERLINK(1)", duration: 2 });
+    const r = await request(app).get(`${U}/schedule/export.csv`).set(pm);
+    expect(r.status).toBe(200);
+    expect(r.headers["content-type"]).toMatch(/text\/csv/);
+    expect(r.text).toMatch(/^Task ID,WBS,Task Name/);
+    expect(r.text).toContain("\x27=HYPERLINK(1)");
+  });
+});

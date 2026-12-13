@@ -14,8 +14,8 @@ const SCHEDULE = {
   projectStart: "2027-01-04", calendar: { workdays: [1, 2, 3, 4, 5], holidays: [] }, errors: [], baselineVersion: null,
   health: { total: 2, completed: 0, inProgress: 0, notStarted: 2, overdue: 0, critical: 2, unassigned: 2, projectStart: "2027-01-04", projectFinish: "2027-01-08", finishVariance: null },
   tasks: [
-    { ...base, no: 1, name: "Design", duration: 3, percent: 0, predecessors: "", successors: [2], computed: comp({}) },
-    { ...base, no: 2, name: "Build", duration: 2, percent: 0, predecessors: "1", computed: comp({ wbs: "2", start: "2027-01-07", finish: "2027-01-08", duration: 2, critical: false, totalFloat: 2 }) },
+    { ...base, no: 1, name: "Design", duration: 3, percent: 0, predecessors: "", deps: [], successors: [2], computed: comp({}) },
+    { ...base, no: 2, name: "Build", duration: 2, percent: 0, predecessors: "1", deps: [{ predecessor: 1, type: "FS", lag: 0 }], computed: comp({ wbs: "2", start: "2027-01-07", finish: "2027-01-08", duration: 2, critical: false, totalFloat: 2 }) },
   ],
 };
 
@@ -97,7 +97,6 @@ describe("Project Schedule grid", () => {
     const rows = within(grid).getAllByRole("row");
     expect(rows[1]).toHaveAttribute("data-critical", "true");
     expect(rows[2]).toHaveAttribute("data-critical", "false");
-    expect(screen.getByRole("note")).toHaveTextContent(/later phase/i);
   });
 
   it("filters by search and sends edits to the API", async () => {
@@ -113,6 +112,51 @@ describe("Project Schedule grid", () => {
   });
 });
 
+describe("Project Schedule views", () => {
+  beforeEach(() => {
+    mockApi(true);
+    sessionStorage.setItem("lipmp.devToken", "dev:pm@example.invalid");
+    localStorage.setItem("lipmp.selectedProject", "PRJ-001");
+  });
+  const openTab = async (name: string) => {
+    renderApp("/project-schedule");
+    await screen.findByRole("table", { name: "Schedule grid" });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Grid", "Gantt", "Calendar", "Milestone", "Kanban", "Critical Path", "Portfolio Timeline"]);
+    fireEvent.click(screen.getByRole("tab", { name }));
+  };
+
+  it("draws Gantt bars and dependency links, and zoom changes the scale", async () => {
+    await openTab("Gantt");
+    const chart = await screen.findByRole("img", { name: "Gantt chart" });
+    expect(screen.queryByRole("table", { name: "Schedule grid" })).not.toBeInTheDocument();
+    expect(chart.querySelectorAll("[data-bar='task']")).toHaveLength(2);
+    expect(chart.querySelector("[data-link='1 FS 2']")).not.toBeNull();
+    const before = chart.getAttribute("data-zoom");
+    fireEvent.click(screen.getByRole("button", { name: /month/i }));
+    expect(screen.getByRole("img", { name: "Gantt chart" }).getAttribute("data-zoom")).not.toBe(before);
+  });
+
+  it("buckets tasks on the Kanban board and lists critical tasks", async () => {
+    await openTab("Kanban");
+    expect(within(await screen.findByRole("group", { name: "Not Started" })).getByText(/Design/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Critical Path" }));
+    const list = await screen.findByRole("table", { name: "Critical task list" });
+    expect(within(list).getByText("Design")).toBeInTheDocument();
+    expect(within(list).queryByText("Build")).not.toBeInTheDocument();
+  });
+
+  it("shows the CSV import panel and previews without saving", async () => {
+    renderApp("/project-schedule");
+    await screen.findByRole("table", { name: "Schedule grid" });
+    fireEvent.click(screen.getByRole("button", { name: "Import CSV" }));
+    fireEvent.change(screen.getByLabelText("CSV text"), { target: { value: "Task ID,Task Name\n1,X" } });
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await vi.waitFor(() => {
+      const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
+      expect(calls.some(([u, i]) => u === "/api/projects/PRJ-001/schedule/import" && JSON.parse(i.body).commit === false)).toBe(true);
+    });
+  });
+});
 describe("rich text sanitize", () => {
   it("strips scripts and event handlers", () => {
     const out = sanitize('<p onclick="x()">hi</p><script>alert(1)</script><b>ok</b>');

@@ -1,6 +1,7 @@
 import type { Application, Request, RequestHandler, Response } from "express";
 import type { Db } from "./db.js";
 import { audit, getProject, PRIORITIES, toCode } from "./projects.js";
+import { SCHEDULE_TEMPLATES, buildImport, templateRows, toCsv } from "./scheduleTools.js";
 import { compute, formatPredecessors, health, isValidDate, parsePredecessors, validate, validateCalendar, type Calendar, type Dep, type Issue, type TaskInput } from "./engine.js";
 
 type Need = "read" | "write";
@@ -19,6 +20,8 @@ export interface Row {
   priority: string;
   assigned: string;
   notes: string;
+  actualStart: string | null;
+  actualFinish: string | null;
   deps: Dep[];
 }
 
@@ -36,13 +39,14 @@ async function loadRows(db: Db, projectId: number): Promise<Row[]> {
   const t = await db.query<{
     task_no: number; parent_no: number | null; position: number; name: string; duration: number; start_date: string | null;
     mode: string; is_milestone: boolean; percent_complete: number; priority: string; assigned_to: string; notes: string;
-  }>(`SELECT task_no, parent_no, position, name, duration, start_date, mode, is_milestone, percent_complete, priority, assigned_to, notes FROM tasks WHERE project_id = $1 AND archived_at IS NULL ORDER BY task_no`, [projectId]);
+    actual_start: string | null; actual_finish: string | null;
+  }>(`SELECT task_no, parent_no, position, name, duration, start_date, mode, is_milestone, percent_complete, priority, assigned_to, notes, actual_start, actual_finish FROM tasks WHERE project_id = $1 AND archived_at IS NULL ORDER BY task_no`, [projectId]);
   const d = await db.query<{ task_no: number; predecessor_no: number; type: string; lag: number }>(
     `SELECT task_no, predecessor_no, type, lag FROM task_dependencies WHERE project_id = $1 ORDER BY id`, [projectId]);
   return t.rows.map((r) => ({
     no: r.task_no, parentNo: r.parent_no, position: r.position, name: r.name, duration: r.duration, start: r.start_date,
     mode: r.mode === "manual" ? "manual" : "auto", milestone: r.is_milestone, percent: r.percent_complete, priority: r.priority,
-    assigned: r.assigned_to ?? "", notes: r.notes ?? "",
+    assigned: r.assigned_to ?? "", notes: r.notes ?? "", actualStart: r.actual_start, actualFinish: r.actual_finish,
     deps: d.rows.filter((x) => x.task_no === r.task_no).map((x) => ({ predecessor: x.predecessor_no, type: x.type as Dep["type"], lag: x.lag })),
   }));
 }
@@ -59,13 +63,13 @@ async function persist(db: Db, projectId: number, before: Row[], after: Row[]) {
     if (!keep.has(r.no)) await db.query(`UPDATE tasks SET archived_at = now(), updated_at = now() WHERE project_id = $1 AND task_no = $2`, [projectId, r.no]);
   }
   for (const r of after) {
-    const vals = [r.parentNo, r.position, r.name, r.duration, r.start, r.mode, r.milestone, r.percent, r.priority, r.assigned, r.notes, projectId, r.no];
+    const vals = [r.parentNo, r.position, r.name, r.duration, r.start, r.mode, r.milestone, r.percent, r.priority, r.assigned, r.notes, r.actualStart, r.actualFinish, projectId, r.no];
     if (had.has(r.no)) {
       await db.query(
-        `UPDATE tasks SET parent_no=$1, position=$2, name=$3, duration=$4, start_date=$5, mode=$6, is_milestone=$7, percent_complete=$8, priority=$9, assigned_to=$10, notes=$11, updated_at=now() WHERE project_id=$12 AND task_no=$13`, vals);
+        `UPDATE tasks SET parent_no=$1, position=$2, name=$3, duration=$4, start_date=$5, mode=$6, is_milestone=$7, percent_complete=$8, priority=$9, assigned_to=$10, notes=$11, actual_start=$12, actual_finish=$13, updated_at=now() WHERE project_id=$14 AND task_no=$15`, vals);
     } else {
       await db.query(
-        `INSERT INTO tasks (parent_no, position, name, duration, start_date, mode, is_milestone, percent_complete, priority, assigned_to, notes, project_id, task_no, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now(),now())`, vals);
+        `INSERT INTO tasks (parent_no, position, name, duration, start_date, mode, is_milestone, percent_complete, priority, assigned_to, notes, actual_start, actual_finish, project_id, task_no, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,now(),now())`, vals);
     }
   }
   await db.query(`DELETE FROM task_dependencies WHERE project_id = $1`, [projectId]);
@@ -181,6 +185,12 @@ function parseFields(b: Record<string, unknown>, partial: boolean) {
     if (typeof b.notes !== "string" || b.notes.length > 4000) fail("notes must be text up to 4000 characters");
     out.notes = b.notes as string;
   }
+  for (const k of ["actualStart", "actualFinish"] as const) {
+    if (has(k)) {
+      if (b[k] !== null && b[k] !== "" && !isValidDate(b[k])) fail(`${k === "actualStart" ? "actual start" : "actual finish"} must be a valid date (YYYY-MM-DD)`);
+      out[k] = b[k] ? (b[k] as string) : null;
+    }
+  }
   if (has("predecessors")) {
     if (typeof b.predecessors !== "string") fail("predecessors must be text such as \"3, 4SS+2\"");
     out.predecessors = b.predecessors as string;
@@ -194,7 +204,7 @@ export function registerSchedule(app: Application, db: Db, withProject: WithProj
   const issuesMessage = (issues: Issue[]) => issues.map((i) => (i.task ? `Task ${i.task}: ${i.message}` : i.message));
 
   // Applies `fn` to an in-memory copy, validates the whole schedule, and only then persists.
-  async function mutate(req: Request, res: Response, id: number, action: string, fn: (rows: Row[], nextNo: number) => string | void) {
+  async function mutate(req: Request, res: Response, id: number, action: string, fn: (rows: Row[], nextNo: number) => string | void, dry?: (rows: Row[]) => object) {
     const before = await loadRows(db, id);
     const after: Row[] = before.map((r) => ({ ...r, deps: r.deps.map((d) => ({ ...d })) }));
     const max = await db.query<{ m: number | null }>(`SELECT MAX(task_no) AS m FROM tasks WHERE project_id = $1`, [id]);
@@ -210,11 +220,13 @@ export function registerSchedule(app: Application, db: Db, withProject: WithProj
     normalize(after);
     const cal = await loadCalendar(db, id);
     const issues = validate(after.map(toInput), cal);
-    if (issues.length) return res.status(400).json({ error: "Schedule change rejected", issues: issuesMessage(issues) });
+    const dateIssues = after.filter((r) => r.actualStart && r.actualFinish && r.actualFinish < r.actualStart).map((r) => `Task ${r.no}: actual finish is before actual start`);
+    if (issues.length || dateIssues.length) return res.status(400).json({ error: "Schedule change rejected", issues: [...issuesMessage(issues), ...dateIssues] });
+    if (dry) return res.json({ ok: true, ...dry(after) });
     await persist(db, id, before, after);
     // History: field-level changes for tasks present before and after.
     const prior = new Map(before.map((r) => [r.no, r]));
-    const fields: (keyof Row)[] = ["name", "duration", "start", "mode", "milestone", "percent", "priority", "assigned", "notes", "parentNo"];
+    const fields: (keyof Row)[] = ["name", "duration", "start", "mode", "milestone", "percent", "priority", "assigned", "notes", "parentNo", "actualStart", "actualFinish"];
     for (const r of after) {
       const p = prior.get(r.no);
       if (!p) continue;
@@ -263,7 +275,7 @@ export function registerSchedule(app: Application, db: Db, withProject: WithProj
       }
       rows.push({
         no: nextNo, parentNo: parent, position, name: "New task", duration: 1, start: null, mode: "auto", milestone: false,
-        percent: 0, priority: "Medium", assigned: "", notes: "", ...own, deps,
+        percent: 0, priority: "Medium", assigned: "", notes: "", actualStart: null, actualFinish: null, ...own, deps,
       } as Row);
       return `task ${nextNo}`;
     });
@@ -307,7 +319,7 @@ export function registerSchedule(app: Application, db: Db, withProject: WithProj
         return {
           ...o, no: map.get(n)!, parentNo: n === src.no ? o.parentNo : map.get(o.parentNo!) ?? o.parentNo,
           position: n === src.no ? o.position + 0.5 : o.position,
-          name: n === src.no ? `${o.name} (copy)`.slice(0, 300) : o.name, percent: 0,
+          name: n === src.no ? `${o.name} (copy)`.slice(0, 300) : o.name, percent: 0, actualStart: null, actualFinish: null,
           deps: o.deps.map((d) => ({ ...d, predecessor: map.get(d.predecessor) ?? d.predecessor })),
         };
       });
@@ -359,6 +371,43 @@ export function registerSchedule(app: Application, db: Db, withProject: WithProj
       `SELECT h.field, h.old_value, h.new_value, h.at, u.display_name AS actor FROM task_history h JOIN users u ON u.id = h.actor_id WHERE h.project_id = $1 AND h.task_no = $2 ORDER BY h.id DESC`,
       [id, taskNo(req)]);
     res.json(r.rows.map((x) => ({ field: x.field, oldValue: x.old_value, newValue: x.new_value, at: new Date(x.at).toISOString(), actor: x.actor })));
+  }));
+
+  const topPosition = (rows: Row[]) => rows.filter((r) => r.parentNo === null).reduce((m, r) => Math.max(m, r.position), 0);
+
+  app.get("/api/schedule-templates", (_req, res) => {
+    res.json(Object.entries(SCHEDULE_TEMPLATES).map(([key, t]) => ({ key, label: t.label, tasks: t.tasks.length })));
+  });
+
+  app.post(`${base}/schedule/template`, withProject("write", async (req, res, id) => {
+    const key = req.body?.key;
+    if (typeof key !== "string" || !SCHEDULE_TEMPLATES[key]) return res.status(400).json({ error: "Unknown template" });
+    await mutate(req, res, id, "apply-schedule-template", (rows, nextNo) => {
+      rows.push(...templateRows(key, nextNo, topPosition(rows))!);
+      return key;
+    });
+  }));
+
+  // Preview (commit=false) validates the file and the combined schedule without saving anything.
+  app.post(`${base}/schedule/import`, withProject("write", async (req, res, id) => {
+    const csv = req.body?.csv;
+    const commit = req.body?.commit === true;
+    if (typeof csv !== "string" || csv.length > 2_000_000) return res.status(400).json({ error: "csv text (max 2 MB) is required" });
+    const max = await db.query<{ m: number | null }>(`SELECT MAX(task_no) AS m FROM tasks WHERE project_id = $1`, [id]);
+    const current = await loadRows(db, id);
+    const imp = buildImport(csv, (max.rows[0]?.m ?? 0) + 1, topPosition(current));
+    if (imp.errors.length) return res.status(400).json({ error: "Import rejected", issues: imp.errors, warnings: imp.warnings });
+    const apply = (rows: Row[]) => { rows.push(...imp.rows); return `${imp.rows.length} tasks`; };
+    if (!commit) return mutate(req, res, id, "import-preview", apply, () => ({ commit: false, tasks: imp.rows.length, warnings: imp.warnings }));
+    await mutate(req, res, id, "import-schedule", apply);
+  }));
+
+  app.get(`${base}/schedule/export.csv`, withProject("read", async (_req, res, id) => {
+    const s = await buildSchedule(db, id);
+    const head = ["Task ID", "WBS", "Task Name", "Parent ID", "Assigned To", "Start", "Finish", "Duration", "Predecessors", "% Complete", "Status", "Priority", "Milestone", "Baseline Start", "Baseline Finish", "Actual Start", "Actual Finish", "Variance", "Notes"];
+    const body = s.tasks.map((t) => [t.no, t.computed?.wbs, t.name, t.parentNo, t.assigned, t.computed?.start, t.computed?.finish, t.computed?.duration, t.predecessors, t.computed?.percent, t.computed?.status, t.priority, t.milestone ? "Yes" : "", t.computed?.baselineStart, t.computed?.baselineFinish, t.actualStart, t.actualFinish, t.computed?.finishVariance, t.notes]);
+    res.type("text/csv").setHeader("Content-Disposition", `attachment; filename="${toCode(id)}-schedule.csv"`);
+    res.send(toCsv([head, ...body]));
   }));
 
   app.get(`${base}/calendar`, withProject("read", async (_req, res, id) => res.json(await loadCalendar(db, id))));

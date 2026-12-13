@@ -193,7 +193,7 @@ export function validate(tasks: TaskInput[], cal: Calendar): Issue[] {
   }
   if (issues.length === 0) {
     const cyc = findCycle(tasks);
-    if (cyc) issues.push({ task: cyc[0], message: `Circular dependency: ${cyc.join(" â†’ ")}` });
+    if (cyc) issues.push({ task: cyc[0], message: `Circular dependency: ${cyc.join(" → ")}` });
   }
   return issues;
 }

@@ -2,28 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageShell } from "../components/PageShell";
 import { api } from "../context/AuthContext";
 import { useProjects } from "../context/ProjectContext";
-
-interface Computed {
-  wbs: string; level: number; isParent: boolean; start: string; finish: string; duration: number; percent: number;
-  totalFloat: number | null; critical: boolean; baselineStart: string | null; baselineFinish: string | null;
-  finishVariance: number | null; status: string; overdue: boolean;
-}
-interface Task {
-  no: number; parentNo: number | null; name: string; duration: number; start: string | null; mode: "auto" | "manual";
-  milestone: boolean; percent: number; priority: string; assigned: string; predecessors: string; successors: number[];
-  computed: Computed | null;
-}
-interface Health {
-  total: number; completed: number; inProgress: number; notStarted: number; overdue: number; critical: number;
-  unassigned: number; projectStart: string | null; projectFinish: string | null; finishVariance: number | null;
-}
-interface Schedule {
-  projectStart: string; calendar: { workdays: number[]; holidays: string[] }; tasks: Task[]; errors: { message: string }[];
-  health: Health | null; baselineVersion: number | null;
-}
+import { CalendarView, CriticalPathView, GanttView, KanbanView, MilestoneView, PortfolioTimelineView, type Schedule, type Task } from "./ScheduleViews";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const VIEWS = ["Grid", "Gantt", "Calendar", "Milestone", "Kanban", "Critical Path", "Portfolio Timeline"] as const;
 const PRIORITIES = ["Low", "Medium", "High", "Critical"];
+type View = (typeof VIEWS)[number];
 
 function Cell({ value, label, onCommit, disabled, type = "text", width }: { value: string | number; label: string; onCommit: (v: string) => void; disabled?: boolean; type?: string; width?: string }) {
   const [v, setV] = useState(String(value));
@@ -52,6 +36,12 @@ export function SchedulePage() {
   const [holiday, setHoliday] = useState("");
   const [blName, setBlName] = useState("");
   const [info, setInfo] = useState<string | null>(null);
+  const [view, setView] = useState<View>("Grid");
+  const [templates, setTemplates] = useState<{ key: string; label: string }[]>([]);
+  const [tpl, setTpl] = useState("");
+  const [importText, setImportText] = useState("");
+  const [importMsg, setImportMsg] = useState<string[]>([]);
+  const [showImport, setShowImport] = useState(false);
 
   const load = useCallback(async () => {
     if (!pid) return;
@@ -66,6 +56,9 @@ export function SchedulePage() {
     }
   }, [pid]);
   useEffect(() => { setData(null); load(); }, [load]);
+  useEffect(() => {
+    api("/api/schedule-templates").then((r) => (r.ok ? r.json() : [])).then((t) => Array.isArray(t) && setTemplates(t)).catch(() => undefined);
+  }, []);
 
   // Every mutation returns the recomputed schedule, or a 400 listing every problem.
   const send = async (path: string, method: string, body?: unknown) => {
@@ -108,12 +101,29 @@ export function SchedulePage() {
   const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? NaN : Number(s));
   const saveCalendar = (workdays: number[], holidays: string[]) => send("/calendar", "PUT", { workdays, holidays });
 
+  const exportCsv = async () => {
+    const r = await api(`/api/projects/${pid}/schedule/export.csv`);
+    if (!r.ok) { setErrors(["Export failed"]); return; }
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${pid}-schedule.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const runImport = async (commit: boolean) => {
+    setErrors([]);
+    const r = await api(`/api/projects/${pid}/schedule/import`, { method: "POST", body: JSON.stringify({ csv: importText, commit }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setImportMsg([j.error ?? "Import failed", ...(j.issues ?? []), ...(j.warnings ?? [])]); return; }
+    if (commit) { setData(j); setImportText(""); setImportMsg(["Import complete."]); return; }
+    setImportMsg([`Valid: ${j.tasks} tasks would be added. Nothing has been saved.`, ...(j.warnings ?? [])]);
+  };
+
   return (
     <PageShell title="Project Schedule">
       <p>{selected.id} · {selected.name} · Project start {data.projectStart}</p>
-      <p className="notice" role="note">
-        Grid view. Gantt, Calendar, Milestone, Kanban, Critical Path and Portfolio Timeline views are planned for a later phase.
-      </p>
 
       {h && (
         <section aria-label="Schedule health" className="health">
@@ -139,12 +149,54 @@ export function SchedulePage() {
       )}
       {info && <p role="status">{info}</p>}
 
+      <div role="tablist" aria-label="Schedule views" className="toolbar">
+        {VIEWS.map((v) => (
+          <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}>{v}</button>
+        ))}
+      </div>
+
+      {view === "Gantt" && <GanttView data={data} edit={edit} canWrite={canWrite} />}
+      {view === "Calendar" && <CalendarView data={data} />}
+      {view === "Milestone" && <MilestoneView data={data} />}
+      {view === "Kanban" && <KanbanView data={data} edit={edit} canWrite={canWrite} />}
+      {view === "Critical Path" && <CriticalPathView data={data} />}
+      {view === "Portfolio Timeline" && <PortfolioTimelineView />}
+
+      {view === "Grid" && <>
       <div className="toolbar" role="toolbar" aria-label="Schedule tools">
         {canWrite && <button onClick={() => send("/tasks", "POST", { name: "New task" })}>Add task</button>}
         <label>Search <input aria-label="Search tasks" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
         <label><input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} /> Critical only</label>
-        <button onClick={() => setShowCal((s) => !s)} aria-expanded={showCal}>Calendar</button>
+        <button onClick={() => setShowCal((s) => !s)} aria-expanded={showCal}>Working calendar</button>
+        <button onClick={exportCsv}>Export CSV</button>
+        {canWrite && <button onClick={() => setShowImport((s) => !s)} aria-expanded={showImport}>Import CSV</button>}
+        {canWrite && templates.length > 0 && (
+          <span>
+            <select aria-label="Schedule template" value={tpl} onChange={(e) => setTpl(e.target.value)}>
+              <option value="">Template…</option>
+              {templates.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+            </select>{" "}
+            <button disabled={!tpl} onClick={async () => { if (await send("/schedule/template", "POST", { key: tpl })) { setTpl(""); setInfo("Template tasks appended. Durations are placeholders to edit."); } }}>Add template tasks</button>
+          </span>
+        )}
       </div>
+
+      {showImport && canWrite && (
+        <section aria-label="CSV import">
+          <h2>Import tasks from CSV</h2>
+          <p>
+            Required columns: Task ID, Task Name (file-local whole-number IDs). Optional: Parent ID, Duration, Start, Predecessors, % Complete, Assigned To, Milestone, Priority, Notes, Actual Start, Actual Finish.
+            Imported tasks are appended; other columns are ignored. Not a Microsoft Project file format.
+          </p>
+          <textarea aria-label="CSV text" rows={6} cols={80} value={importText} onChange={(e) => setImportText(e.target.value)} />
+          <div>
+            <input type="file" accept=".csv,text/csv" aria-label="CSV file" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setImportText(await f.text()); }} />{" "}
+            <button disabled={!importText.trim()} onClick={() => runImport(false)}>Preview</button>{" "}
+            <button disabled={!importText.trim()} onClick={() => runImport(true)}>Import</button>
+          </div>
+          {importMsg.length > 0 && <ul aria-label="Import results">{importMsg.map((m, i) => <li key={i}>{m}</li>)}</ul>}
+        </section>
+      )}
 
       {showCal && (
         <section aria-label="Working calendar">
@@ -179,11 +231,11 @@ export function SchedulePage() {
           <thead>
             <tr>
               <th>WBS</th><th>ID</th><th>Task</th><th>Dur (d)</th><th>Start</th><th>Finish</th><th>Predecessors</th><th>Successors</th>
-              <th>%</th><th>Assigned</th><th>Float</th><th>Baseline finish</th><th>Var (d)</th><th>Mode</th><th>MS</th><th>Actions</th>
+              <th>%</th><th>Status</th><th>Priority</th><th>Assigned</th><th>Actual start</th><th>Actual finish</th><th>Float</th><th>Baseline finish</th><th>Var (d)</th><th>Mode</th><th>MS</th><th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {ordered.length === 0 && <tr><td colSpan={16}>{data.tasks.length ? "No tasks match the filter." : "No tasks yet."}</td></tr>}
+            {ordered.length === 0 && <tr><td colSpan={20}>{data.tasks.length ? "No tasks match the filter." : "No tasks yet."}</td></tr>}
             {ordered.map((t) => {
               const c = t.computed;
               const dis = !canWrite;
@@ -225,7 +277,15 @@ export function SchedulePage() {
                         onCommit={(v) => { const n = num(v); if (Number.isNaN(n)) setErrors(["Percent must be a whole number"]); else edit(t.no, { percent: n }); }} />
                     )}
                   </td>
+                  <td>{c?.status}</td>
+                  <td>
+                    <select aria-label={`Priority of task ${t.no}`} value={t.priority} disabled={dis} onChange={(e) => edit(t.no, { priority: e.target.value })}>
+                      {PRIORITIES.map((p) => <option key={p}>{p}</option>)}
+                    </select>
+                  </td>
                   <td><Cell label={`Assigned to for task ${t.no}`} width="7rem" value={t.assigned} disabled={dis} onCommit={(v) => edit(t.no, { assigned: v })} /></td>
+                  <td><Cell label={`Actual start of task ${t.no}`} type="date" value={t.actualStart ?? ""} disabled={dis} onCommit={(v) => edit(t.no, { actualStart: v || null })} /></td>
+                  <td><Cell label={`Actual finish of task ${t.no}`} type="date" value={t.actualFinish ?? ""} disabled={dis} onCommit={(v) => edit(t.no, { actualFinish: v || null })} /></td>
                   <td>{c?.totalFloat ?? ""}{c?.critical ? " (critical)" : ""}</td>
                   <td>{c?.baselineFinish ?? ""}</td>
                   <td>{c?.finishVariance ?? ""}</td>
@@ -273,6 +333,7 @@ export function SchedulePage() {
           >Save baseline</button>
         </section>
       )}
+      </>}
     </PageShell>
   );
 }
