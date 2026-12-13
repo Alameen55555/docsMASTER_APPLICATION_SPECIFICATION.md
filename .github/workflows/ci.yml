@@ -1,0 +1,26 @@
+name: CI
+
+# Build, test and scan only. This workflow never deploys.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test --workspace backend
+      - run: npm test --workspace frontend
+      - name: Dependency scan (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
