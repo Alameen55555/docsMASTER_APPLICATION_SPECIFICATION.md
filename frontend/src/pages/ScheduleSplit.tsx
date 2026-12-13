@@ -67,6 +67,8 @@ export function ScheduleSplit({ data, edit, act, canWrite }: { data: Schedule; e
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [sel, setSel] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ no: number; mode: "move" | "resize"; dx: number } | null>(null);
+  const [linking, setLinking] = useState<{ from: number; x1: number; y1: number; x2: number; y2: number } | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const leftRef = useRef<HTMLDivElement>(null);
   const rightRef = useRef<HTMLDivElement>(null);
 
@@ -144,6 +146,27 @@ export function ScheduleSplit({ data, edit, act, canWrite }: { data: Schedule; e
     };
   };
 
+  const beginLink = (t: Task, x1: number, y1: number) => (e: React.PointerEvent<SVGElement>) => {
+    setSel(t.no);
+    if (!canWrite) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const box = () => svgRef.current!.getBoundingClientRect();
+    el.onpointermove = (ev) => setLinking({ from: t.no, x1, y1, x2: ev.clientX - box().left, y2: ev.clientY - box().top });
+    el.onpointerup = async (ev) => {
+      el.onpointermove = null; el.onpointerup = null;
+      setLinking(null);
+      const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest("[data-task]");
+      const target = hit ? byNo.get(Number(hit.getAttribute("data-task"))) : undefined;
+      if (!target || target.no === t.no) return;
+      const existing = target.predecessors.split(",").map((s) => s.trim()).filter(Boolean);
+      if (existing.some((p) => Number.parseInt(p, 10) === t.no)) return;
+      await edit(target.no, { predecessors: [...existing, String(t.no)].join(", ") });
+    };
+  };
+
   const links = rows.flatMap((t) => t.deps.map((d) => {
     const p = byNo.get(d.predecessor);
     if (!p || !index.has(p.no) || !index.has(t.no)) return null;
@@ -179,7 +202,7 @@ export function ScheduleSplit({ data, edit, act, canWrite }: { data: Schedule; e
         </span>
       </div>
       <p className="split-help">
-        Click a row to select it. Type in a cell and press Enter (or ↑/↓) to move through the column. Drag a bar to change its start; drag its right edge to change its duration.
+        Click a row to select it. Type in a cell and press Enter (or ↑/↓) to move through the column. Drag a bar to change its start; drag its right edge to change its duration; drag the small circle at the end of a bar onto another bar to make it a predecessor.
         Drag a column border to resize it, and the bar between the panes to resize the grid. Task, WBS and header stay in view while scrolling.
       </p>
       <div className="split">
@@ -251,7 +274,7 @@ export function ScheduleSplit({ data, edit, act, canWrite }: { data: Schedule; e
               </g>
             ))}
           </svg>
-          <svg role="img" aria-label="Gantt chart" width={width} height={bodyH + 4} data-zoom={zoom}>
+          <svg ref={svgRef} role="img" aria-label="Gantt chart" width={width} height={bodyH + 4} data-zoom={zoom}>
             <defs>
               <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555" /></marker>
               <marker id="arrow-crit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#c62828" /></marker>
@@ -290,6 +313,7 @@ export function ScheduleSplit({ data, edit, act, canWrite }: { data: Schedule; e
                     onPointerDown={beginDrag(t, "move")} style={{ cursor: canWrite ? "grab" : "default" }} />
                   <rect data-progress="true" x={x1} y={cy - 9} width={(w * c.percent) / 100} height={16} rx={3} fill={color} pointerEvents="none" />
                   {canWrite && <rect data-handle="resize" aria-label={`Resize ${t.name}`} x={x1 + w - 6} y={cy - 9} width={6} height={16} fill="transparent" style={{ cursor: "col-resize" }} onPointerDown={beginDrag(t, "resize")} />}
+                  {canWrite && <circle data-handle="link" aria-label={`Link from ${t.name}`} cx={x1 + w + 9} cy={cy} r={4} fill="#fff" stroke={color} strokeWidth={1.5} style={{ cursor: "crosshair" }} onPointerDown={beginLink(t, x1 + w, cy)} />}
                   {w > 70 && <text x={x1 + 6} y={cy + 4} fontSize={10} fill="#fff" pointerEvents="none">{c.percent > 0 ? `${c.percent}%` : ""}</text>}
                 </g>
               );
@@ -297,6 +321,7 @@ export function ScheduleSplit({ data, edit, act, canWrite }: { data: Schedule; e
             {links.map((l) => (
               <path key={l.key} data-link={l.label} d={l.path} fill="none" stroke={l.critical ? "#c62828" : "#555"} strokeWidth={1} markerEnd={l.critical ? "url(#arrow-crit)" : "url(#arrow)"} pointerEvents="none" />
             ))}
+            {linking && <line data-linking="true" x1={linking.x1} y1={linking.y1} x2={linking.x2} y2={linking.y2} stroke="#1e5fa8" strokeWidth={1.5} strokeDasharray="3 2" pointerEvents="none" />}
             <line data-today="true" x1={x(today)} x2={x(today)} y1={0} y2={bodyH} stroke="#2e7d32" strokeDasharray="4 3" />
           </svg>
         </div>

@@ -156,7 +156,6 @@ export function SchedulePage() {
         ))}
       </div>
 
-      {view === "Grid + Gantt" && <ScheduleSplit data={data} edit={edit} act={send} canWrite={canWrite} />}
       {view === "Gantt" && <GanttView data={data} edit={edit} canWrite={canWrite} />}
       {view === "Calendar" && <CalendarView data={data} />}
       {view === "Milestone" && <MilestoneView data={data} />}
@@ -164,11 +163,11 @@ export function SchedulePage() {
       {view === "Critical Path" && <CriticalPathView data={data} />}
       {view === "Portfolio Timeline" && <PortfolioTimelineView />}
 
-      {view === "Grid" && <>
+      {(view === "Grid" || view === "Grid + Gantt") && <>
       <div className="toolbar" role="toolbar" aria-label="Schedule tools">
-        {canWrite && <button onClick={() => send("/tasks", "POST", { name: "New task" })}>Add task</button>}
-        <label>Search <input aria-label="Search tasks" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
-        <label><input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} /> Critical only</label>
+        {view === "Grid" && canWrite && <button onClick={() => send("/tasks", "POST", { name: "New task" })}>Add task</button>}
+        {view === "Grid" && <label>Search <input aria-label="Search tasks" value={search} onChange={(e) => setSearch(e.target.value)} /></label>}
+        {view === "Grid" && <label><input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} /> Critical only</label>}
         <button onClick={() => setShowCal((s) => !s)} aria-expanded={showCal}>Working calendar</button>
         <button onClick={exportCsv}>Export CSV</button>
         {canWrite && <button onClick={() => setShowImport((s) => !s)} aria-expanded={showImport}>Import CSV</button>}
@@ -228,7 +227,8 @@ export function SchedulePage() {
         </section>
       )}
 
-      <div className="grid-scroll">
+      {view === "Grid + Gantt" && <ScheduleSplit data={data} edit={edit} act={send} canWrite={canWrite} />}
+      {view === "Grid" && <div className="grid-scroll">
         <table className="grid" aria-label="Schedule grid">
           <thead>
             <tr>
@@ -320,7 +320,7 @@ export function SchedulePage() {
             })}
           </tbody>
         </table>
-      </div>
+      </div>}
 
       {canWrite && (
         <section aria-label="Baseline">
